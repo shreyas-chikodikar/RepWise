@@ -83,7 +83,7 @@ export function Choice({ label, kind = "checkbox", ...props }: ChoiceProps) {
 type SegmentsProps<T extends string> = {
   label: string;
   options: readonly T[];
-  value: T;
+  value: T | undefined;
   onChange: (value: T) => void;
 };
 

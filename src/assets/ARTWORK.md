@@ -1,3 +1,19 @@
+# Exercise library
+
+The front and rear muscle diagrams in `src/features/library/MuscleMap.tsx`
+use original inline SVG paths drawn for RepWise. They highlight the primary
+muscle group and have a text equivalent. No external anatomy image, exercise
+photograph or third-party exercise dataset is bundled. The programme supplies
+the prescribed movement names. Additional entries and setup cues were written
+for this project.
+
+The library uses local Material Symbols from `@material-symbols/svg-400`
+for back, add, close, check, favourite and disclosure actions. The package
+uses the Apache License 2.0. On 13 December 2026, the SHA-256 hashes of the
+package LICENSE and distributed `public/licenses/material-symbols.txt` matched.
+The existing local Manrope and Roboto fonts keep their notices in
+`public/licenses/`.
+
 # Home illustrations
 
 The built-in ImageGen tool produced the transparent workout illustrations below.

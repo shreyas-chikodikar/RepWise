@@ -113,6 +113,13 @@ export function Workout({
           sets
         </p>
         <p className="text-muted">{session.exercise}</p>
+        {session.sets > 0 && (
+          <Progress
+            label={`${session.completed} of ${session.sets} sets completed`}
+            value={session.completed}
+            max={session.sets}
+          />
+        )}
         <Button onClick={resume}>
           Resume workout
           <Icon src={arrow} />

@@ -133,7 +133,7 @@ function OfflineNotice() {
 
 export function Shell() {
   const { pathname } = useLocation();
-  const detail = /^\/(train\/(preview|edit|templates)|workout\/)/i.test(pathname);
+  const detail = /^\/(train\/(preview|edit|templates|library)|workout\/)/i.test(pathname);
   return (
     <div className="@container grid h-dvh min-h-[336px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
       <a

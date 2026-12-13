@@ -6,6 +6,43 @@
   padding-block: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
   scroll-padding-bottom: 8rem;
 }
+.focus-entry .set-values input {
+  min-height: 4.25rem;
+  font-size: 1.625rem;
+  font-weight: 700;
+}
+.focus-entry .rir-options label,
+.focus-entry button[type="submit"] {
+  min-height: 3.75rem;
+  font-size: 1.125rem;
+}
+.set-values {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+@container home (width < 29rem) {
+  .set-values > :first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+.rir-options {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rir-options label:last-child {
+  grid-column: span 2;
+}
+@container home (width >= 30rem) {
+  .rir-options {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 1.6fr;
+  }
+  .rir-options label:last-child {
+    grid-column: auto;
+  }
+}
+@container home (width < 16rem) {
+  .rir-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .plan-actions {
   position: sticky;
   bottom: calc(-1 * max(1rem, env(safe-area-inset-bottom)));

@@ -1,3 +1,5 @@
+import type { Library } from "../domain/library";
+import type { WorkoutLog } from "../domain/log";
 import Dexie, { type Table } from "dexie";
 import type { Changes, Plan } from "../domain/plan";
 import { databaseName } from "../offline/protocol";
@@ -13,6 +15,7 @@ export interface Control extends Version {
   next: Slot | null;
   openSessionId: string | null;
   weeklyGoal: number;
+  library?: Library;
   changedAt: string;
 }
 
@@ -26,6 +29,10 @@ export interface Session {
   changes: Changes;
   currentRowId: string | null;
   completedWorkingSets: number;
+  log?: WorkoutLog;
+  finishedAt?: string;
+  note?: string;
+  nextAfterSave?: Slot | null;
   revision: number;
   changedAt: string;
 }

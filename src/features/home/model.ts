@@ -11,9 +11,10 @@ export interface HomeModel {
   workouts: Workouts;
   session:
     | { state: "first" }
-    | { state: "custom"; exercises: number; sets: number; exercise: string }
+    | { state: "custom"; completed: number; exercises: number; sets: number; exercise: string }
     | { state: "ready"; slot: Slot }
     | { state: "active"; slot: Slot; completed: number; exercise: string };
+  latest?: { name: string; day: string; partial: boolean; completed: number; note?: string };
   completedDays: readonly string[];
   weeklyGoal: number;
   weights: readonly Reading[];

@@ -3,7 +3,7 @@ import code from "@material-symbols/svg-400/rounded/code.svg";
 import { type Dispatch, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { selectionError } from "../../application/home";
 import { Link } from "react-router";
-import { Button, Icon } from "../../shared/Actions";
+import { Button, Icon, Card } from "../../shared/Actions";
 import { Field } from "../../shared/Fields";
 import { ConfirmDialog, Overlay } from "../../shared/Overlay";
 import {
@@ -207,6 +207,19 @@ export function Home({
           />
           <BodyWeight weights={model.weights} onLog={() => open("weight")} />
         </div>
+        {model.latest && (
+          <Card className="home-card">
+            <h2 className="text-title">Last workout</h2>
+            <p className="mt-2 font-semibold text-aqua">
+              {model.latest.name} · {model.latest.partial ? "Partial" : "Complete"}
+            </p>
+            <p className="text-muted">
+              {model.latest.completed} working {model.latest.completed === 1 ? "set" : "sets"} ·{" "}
+              <time dateTime={model.latest.day}>{model.latest.day}</time>
+            </p>
+            {model.latest.note && <p className="mt-2 whitespace-pre-wrap">{model.latest.note}</p>}
+          </Card>
+        )}
         {model.progress && <RecentProgress progress={model.progress} />}
       </div>
 

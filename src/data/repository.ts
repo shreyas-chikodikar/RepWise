@@ -1,6 +1,18 @@
+import {
+  type Action,
+  type Edit,
+  initialLog,
+  loadType,
+  updateLog,
+  type LoggedSet,
+} from "../domain/log";
+import { finishPlan, latestSession, targetFor } from "../domain/review";
+import { workout } from "../domain/workout";
 import { type Prescription, type Slot, slots, type Template, summarise } from "../domain/programme";
 import { type Control, RepWiseDatabase, type Session, type Version } from "./database";
-import { choices, emptyName, prepare, type StartPlan, type Plan } from "../domain/plan";
+import { prescriptionFor } from "../domain/catalogue";
+import { catalogue, type LibraryEdit, updateLibrary } from "../domain/library";
+import { emptyName, prepare, type StartPlan, type Plan } from "../domain/plan";
 
 export class StaleData extends Error {
   constructor() {
@@ -71,13 +83,18 @@ export class Repository {
     return active;
   }
 
-  private async commit(state: Control, changes: Partial<Pick<Control, "openSessionId" | "next">>) {
-    await this.db.control.put({
+  private async commit(
+    state: Control,
+    changes: Partial<Pick<Control, "openSessionId" | "next" | "library">>,
+  ) {
+    const next = {
       ...state,
       ...changes,
       revision: state.revision + 1,
       changedAt: new Date().toISOString(),
-    });
+    };
+    await this.db.control.put(next);
+    return next;
   }
 
   async readHome() {
@@ -97,6 +114,7 @@ export class Repository {
         templates,
         active,
         weights,
+        latest: latestSession(history),
         completedDays: history.filter((s) => s.completedWorkingSets > 0).map((s) => s.day),
       };
     });
@@ -176,6 +194,179 @@ export class Repository {
     });
   }
 
+  async readReview(id: string) {
+    const db = this.db;
+    if (!db.isOpen()) await db.open();
+    return db.transaction("r", db.control, db.sessions, async () => {
+      const state = await this.control();
+      const active = await this.draft(state);
+      if (!active || active.id !== id) {
+        const closed = await db.sessions.get(id);
+        return closed?.finishedAt ? ("saved" as const) : ("missing" as const);
+      }
+      const history = await db.sessions.where("status").anyOf("complete", "partial").toArray();
+      return { session: active, version: state, history };
+    });
+  }
+
+  // A retry can acknowledge an already committed revision, but must never
+  // change rotation again or clear a different draft that has since started.
+  async finish(expected: Version, target: Session) {
+    const db = this.db;
+    if (!db.isOpen()) await db.open();
+    return db.transaction("rw", db.control, db.sessions, async () => {
+      const state = await this.control();
+      if (state.generation !== expected.generation || target.status !== "draft")
+        throw new StaleData();
+      const existing = await db.sessions.get(target.id);
+      if (
+        existing?.finishedAt &&
+        existing.status !== "draft" &&
+        existing.revision === target.revision + 1
+      )
+        return existing;
+      verify(state, expected);
+      const active = await this.draft(state);
+      if (!active || active.id !== target.id || active.revision !== target.revision)
+        throw new StaleData();
+      const history = await db.sessions.where("status").anyOf("complete", "partial").toArray();
+      const { status, working, selected } = finishPlan(active, state.next, latestSession(history));
+      if (
+        !active.log ||
+        !working.length ||
+        !active.completedWorkingSets ||
+        active.log.phase === "asking"
+      )
+        throw new Error("Log a working set before saving");
+      const now = new Date().toISOString();
+      const saved: Session = {
+        ...active,
+        status,
+        finishedAt: now,
+        changedAt: now,
+        revision: active.revision + 1,
+        note: active.log.review?.note.trim() || undefined,
+        nextAfterSave: selected,
+        currentRowId: null,
+        log: {
+          ...active.log,
+          review: undefined,
+          unfinished: {},
+          layout: {
+            order: active.log.layout?.order,
+            rows: Object.fromEntries(
+              Object.entries(active.log.layout?.rows ?? {}).map(
+                ([id, { exerciseId, skipped, extra }]) => [id, { exerciseId, skipped, extra }],
+              ),
+            ),
+          },
+        },
+      };
+      await db.sessions.put(saved);
+      await this.commit(state, { openSessionId: null, next: selected });
+      return saved;
+    });
+  }
+
+  async readLibrary() {
+    const db = this.db;
+    if (!db.isOpen()) await db.open();
+    return db.transaction("r", db.control, db.sessions, async () => ({
+      state: await this.control(),
+      history: await db.sessions.where("status").anyOf("complete", "partial").toArray(),
+    }));
+  }
+
+  saveLibrary(expected: Version, edit: LibraryEdit) {
+    const db = this.db;
+    return db.transaction("rw", db.control, async () => {
+      const state = await this.control();
+      verify(state, expected);
+      return this.commit(state, { library: updateLibrary(state.library, edit) });
+    });
+  }
+
+  async previousSet(
+    exerciseId: string,
+    unit: LoggedSet["unit"],
+    number: number,
+    load?: LoggedSet["load"],
+    slot?: Plan["slot"],
+    target?: readonly [number, number],
+    machineId?: string,
+  ) {
+    let previous: LoggedSet | undefined;
+    await this.db.sessions
+      .where("status")
+      .anyOf("complete", "partial")
+      .each((session) => {
+        if (slot !== undefined && session.snapshot.slot !== slot) return;
+        for (const set of session.log?.sets ?? []) {
+          if (
+            !set.warmup &&
+            (!target ||
+              target.every(
+                (value, index) => targetFor(session.snapshot, set)?.[index] === value,
+              )) &&
+            (load === undefined || (set.load ?? loadType({}, set.exerciseId)) === load) &&
+            set.machine?.id === machineId &&
+            set.exerciseId === exerciseId &&
+            set.unit === unit &&
+            set.number === number &&
+            (!previous || set.savedAt > previous.savedAt)
+          )
+            previous = set;
+        }
+      });
+    return previous;
+  }
+
+  async writeLog(expected: Version, target: Session, operation: Edit | Action) {
+    const db = this.db;
+    if (!db.isOpen()) await db.open();
+    return db.transaction("rw", db.control, db.sessions, async () => {
+      const state = await this.control();
+      verify(state, expected);
+      const active = await this.draft(state);
+      if (!active || active.id !== target.id || active.revision !== target.revision)
+        throw new StaleData();
+      const now = new Date().toISOString();
+      if (typeof operation === "object" && operation.type === "entry" && operation.value.machine) {
+        const { id } = operation.value.machine;
+        const position = workout(
+          active.snapshot,
+          active.log ?? initialLog,
+          active.completedWorkingSets,
+        ).current;
+        if (
+          !position ||
+          !state.library?.preferences[position.exercise.exerciseId]?.setups?.some(
+            (s) => s.id === id,
+          )
+        )
+          throw new Error("Unknown equipment for this exercise");
+      }
+      const { log, completed } = updateLog(
+        active.snapshot,
+        active.completedWorkingSets,
+        active.log ?? initialLog,
+        operation,
+        now,
+      );
+      const session: Session = {
+        ...active,
+        log,
+        completedWorkingSets: completed,
+        currentRowId: workout(active.snapshot, log, completed).current?.row.id ?? null,
+        changedAt: now,
+        revision: active.revision + 1,
+      };
+      await db.sessions.put(session);
+      const version = await this.commit(state, {});
+      return { session, version };
+    });
+  }
+
   private changeDraft(
     expected: Version,
     target: Session,
@@ -193,10 +384,10 @@ export class Repository {
         await this.commit(state, { openSessionId: null });
         return;
       }
-      const prescription = choices.get(action.exerciseId);
-      if (!prescription || active.snapshot.slot !== emptyName)
+      const exercise = catalogue(state.library).find((e) => e.id === action.exerciseId);
+      if (!exercise || active.snapshot.slot !== emptyName)
         throw new Error("Invalid custom exercise");
-      const row = { ...prescription, id: crypto.randomUUID() };
+      const row = { ...prescriptionFor(exercise), id: crypto.randomUUID() };
       await db.sessions.put({
         ...active,
         revision: active.revision + 1,

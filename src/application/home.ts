@@ -2,7 +2,9 @@ import { type Repository, StaleData } from "../data/repository";
 import { summarise, summaries } from "../domain/programme";
 import type { HomeModel } from "../features/home/model";
 import { storageHelp } from "./storage";
-import { emptyName, setCount } from "../domain/plan";
+import { workout } from "../domain/workout";
+import { initialLog } from "../domain/log";
+import { emptyName } from "../domain/plan";
 
 type Snapshot = Awaited<ReturnType<Repository["readHome"]>>;
 
@@ -12,28 +14,35 @@ export function projectHome({
   active,
   weights,
   completedDays,
+  latest,
 }: Snapshot): HomeModel {
   const workouts = summaries(templates);
   let session: HomeModel["session"] = state.next
     ? { state: "ready", slot: state.next }
     : { state: "first" };
   if (active) {
-    const { snapshot, currentRowId, completedWorkingSets } = active;
-    const current = snapshot.rows.find((row) => row.id === currentRowId)?.choices[0];
+    const { snapshot, completedWorkingSets } = active;
+    const { current, total, skipped } = workout(
+      snapshot,
+      active.log ?? initialLog,
+      completedWorkingSets,
+    );
+    const exercise =
+      current?.exercise.name ?? (skipped ? "Remaining sets skipped" : "All planned sets logged");
     if (snapshot.slot === emptyName) {
       session = {
         state: "custom",
-        exercise: current?.name ?? "Add your first exercise",
+        completed: completedWorkingSets,
+        exercise: total ? exercise : "Add your first exercise",
         exercises: snapshot.rows.length,
-        sets: setCount(snapshot.rows),
+        sets: total,
       };
     } else {
-      if (!current) throw new Error("Missing draft exercise");
-      workouts[snapshot.slot] = summarise(snapshot);
+      workouts[snapshot.slot] = { ...summarise(snapshot), sets: total };
       session = {
         state: "active",
         slot: snapshot.slot,
-        exercise: current.name,
+        exercise,
         completed: completedWorkingSets,
       };
     }
@@ -44,6 +53,15 @@ export function projectHome({
     weeklyGoal: state.weeklyGoal,
     completedDays,
     weights: weights.map(({ day, kg }) => ({ day, kg })),
+    latest: latest?.finishedAt
+      ? {
+          name: latest.snapshot.slot === emptyName ? "Custom workout" : latest.snapshot.slot,
+          day: latest.day,
+          partial: latest.status === "partial",
+          completed: latest.completedWorkingSets,
+          note: latest.note,
+        }
+      : undefined,
     progress: null,
   };
 }

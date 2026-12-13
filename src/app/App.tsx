@@ -5,8 +5,14 @@ import type { HomeExamples } from "../features/home/model";
 import { LoadingState } from "../shared/Feedback";
 import { destinations, Placeholder, Shell, UnknownRoute } from "./Shell";
 import { Settings } from "../features/settings/Settings";
+import { Review } from "../features/train/Review";
 import { Training } from "../features/train/Training";
 
+const ExerciseLibrary = lazy(() =>
+  import("../features/library/ExerciseLibrary").then((module) => ({
+    default: module.ExerciseLibrary,
+  })),
+);
 const Styles = import.meta.env.DEV ? lazy(() => import("../dev/StylePreview")) : null;
 const Components = import.meta.env.DEV ? lazy(() => import("../dev/ComponentPreview")) : null;
 
@@ -47,9 +53,11 @@ export function App({ examples }: { examples?: HomeExamples }) {
             element={<HomeRoute preview={preview} setPreview={setPreview} examples={examples} />}
           />
           <Route path="/train" element={<Training screen="list" />} />
+          <Route path="/train/library" element={<ExerciseLibrary />} />
           <Route path="/train/templates" element={<Training screen="templates" />} />
           <Route path="/train/preview/:id" element={<Training screen="preview" />} />
           <Route path="/train/edit/:id" element={<Training screen="edit" />} />
+          <Route path="/workout/:id/review" element={<Review />} />
           <Route path="/workout/:id" element={<Training screen="draft" />} />
           {destinations
             .filter((item) => item.path !== "/" && item.path !== "/train")

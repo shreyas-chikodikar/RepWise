@@ -97,6 +97,14 @@ function List({ data, edit }: { data: TrainingData; edit: boolean }) {
           </Link>
         </Card>
       )}
+      {!edit && (
+        <Link
+          to="/train/library"
+          className="flex min-h-touch items-center justify-between gap-2 rounded-control bg-selected px-4 py-3 font-bold text-aqua hover:bg-raised"
+        >
+          Exercise library <Icon src={chevron} />
+        </Link>
+      )}
       {!edit && <h2 className="mt-1 text-title">{next ? "Other workouts" : "Workouts"}</h2>}
       <div className="grid gap-2">
         {templates
@@ -156,7 +164,7 @@ export function Training({ screen }: { screen: Screen }) {
       : screen === "templates"
         ? "Edit templates"
         : screen === "draft"
-          ? "Workout draft"
+          ? "Active workout"
           : (slot ?? "Workout");
   return (
     <div className="train-page mx-auto w-full max-w-2xl">
@@ -242,7 +250,15 @@ function Content({
           }
         />
       );
-    return <Draft key={id} session={data.active} version={data.state} exit={exit} />;
+    return (
+      <Draft
+        library={data.state.library}
+        key={id}
+        session={data.active}
+        version={data.state}
+        exit={exit}
+      />
+    );
   }
   const template = data.templates.find((t) => t.slot === slot);
   if (!template)
