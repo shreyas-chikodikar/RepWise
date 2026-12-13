@@ -1,0 +1,136 @@
+@import "tailwindcss" source(none);
+@import "./palette.css";
+@source "../app";
+@source "../shared";
+@source "../features";
+
+@font-face {
+  font-family: Manrope;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Roboto;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2") format("woff2");
+}
+
+@theme static {
+  --font-sans: Roboto, system-ui, sans-serif;
+  --font-display: Manrope, system-ui, sans-serif;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.45;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.35;
+  --text-screen: 1.625rem;
+  --text-screen--line-height: 1.25;
+  --text-value: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+  --text-value--line-height: 1.2;
+  --spacing: 0.25rem;
+  --spacing-touch: max(48px, 3rem);
+  --radius-control: 0.875rem;
+  --radius-card: 1.25rem;
+  --radius-sheet: 1.5rem;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-padding-block: 1rem;
+  }
+
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overflow-wrap: anywhere;
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  dialog::backdrop {
+    background: var(--color-scrim);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+
+  :where(button, input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-block-size: var(--spacing-touch);
+    min-inline-size: var(--spacing-touch);
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+    accent-color: var(--color-aqua);
+  }
+
+  button:enabled,
+  label:has(input:enabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+
+  ::selection {
+    background: var(--color-aqua);
+    color: var(--color-on-aqua);
+  }
+}
+
+@utility safe-frame {
+  --gutter: clamp(16px, 4vw, 32px);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+
+@utility pressable {
+  transition:
+    background-color var(--default-transition-duration) var(--ease-standard),
+    color var(--default-transition-duration) var(--ease-standard);
+  &:enabled:active {
+    background-image: radial-gradient(circle, var(--color-ripple), transparent 80%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s;
+    animation-duration: 0s;
+    scroll-behavior: auto;
+  }
+}

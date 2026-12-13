@@ -1,0 +1,148 @@
+.shell-main:has(.home-layout) {
+  padding-top: 0;
+  padding-bottom: 1rem;
+}
+.home-layout {
+  /* Keep absolutely positioned screen-reader labels inside the scrolling main region. */
+  position: relative;
+  container: home / inline-size;
+  flex: none;
+}
+.home-day {
+  min-height: 3rem;
+  margin-bottom: 0.125rem;
+}
+.shell-main > h1:focus-visible + .home-layout time {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.home-grid,
+.home-metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-metrics {
+  min-width: 0;
+}
+.home-card {
+  padding: 0.875rem clamp(1rem, 4.8cqi, 1.375rem);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--color-raised) 50%, var(--color-surface)),
+    var(--color-surface)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-divider) 58%, transparent);
+}
+.workout-card {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 83% 30%,
+      color-mix(in srgb, var(--color-aqua) 10%, transparent),
+      transparent 50%
+    ),
+    linear-gradient(120deg, var(--color-raised), var(--color-surface));
+}
+.workout-summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(7.5rem, 35cqi, 10rem);
+  margin-bottom: 1rem;
+}
+.workout-summary > div {
+  width: 53%;
+}
+.workout-count span {
+  white-space: nowrap;
+}
+.muscle-map {
+  position: absolute;
+  right: -4%;
+  top: -0.65rem;
+  width: 51%;
+  height: auto;
+  max-height: calc(100% + 1.625rem);
+  object-fit: contain;
+  object-position: center top;
+  mask-image: linear-gradient(to bottom, transparent, black 8%, black 65%, transparent 96%);
+}
+@container home (width < 21rem) {
+  .workout-count {
+    font-size: var(--text-label);
+  }
+  .workout-summary > div {
+    width: 58%;
+  }
+  .muscle-map {
+    width: 46%;
+    top: 0.25rem;
+  }
+}
+@container home (width < 17rem) {
+  .workout-summary > div {
+    width: 100%;
+  }
+  .muscle-map {
+    display: none;
+  }
+  .workout-count span {
+    white-space: normal;
+  }
+  .home-card {
+    padding: 0.625rem;
+  }
+  .week-strip {
+    row-gap: 0.75rem;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .workout-summary button {
+    flex-wrap: wrap;
+  }
+}
+@container home (width >= 43rem) {
+  .home-card {
+    padding-block: 1.375rem;
+  }
+  .home-metrics:has(.weight-chart) .weight-chart {
+    height: clamp(6rem, 12cqi, 9rem);
+    margin-top: 1.5rem;
+  }
+  .home-day {
+    min-height: 4.5rem;
+  }
+  .home-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .home-metrics {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-content: start;
+    gap: 1.25rem;
+  }
+  .home-grid:has(.progress-summary) .home-metrics {
+    align-content: stretch;
+    grid-template-rows: auto 1fr;
+  }
+  .workout-summary {
+    min-height: clamp(9rem, 19cqi, 12rem);
+  }
+  .workout-summary button {
+    font-size: 2rem;
+  }
+  .home-grid > .home-card {
+    grid-column: 1;
+  }
+}
+@container home (width >= 43rem) and (width < 52rem) {
+  .workout-count {
+    font-size: var(--text-label);
+  }
+  .workout-summary button {
+    font-size: 1.75rem;
+  }
+}

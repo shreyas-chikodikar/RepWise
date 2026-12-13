@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 240" fill="none">
+  <title>Orbit</title>
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#85ced1" stop-opacity=".17" />
+      <stop offset="1" stop-color="#85ced1" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#85ced1" stop-opacity="0" />
+      <stop offset=".5" stop-color="#85ced1" stop-opacity=".6" />
+      <stop offset="1" stop-color="#85ced1" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <ellipse cx="250" cy="120" rx="190" ry="120" fill="url(#halo)" />
+  <g stroke="#85ced1">
+    <circle cx="250" cy="120" r="94" opacity=".12" />
+    <circle cx="250" cy="120" r="114" opacity=".24" stroke-dasharray="2 8" />
+    <ellipse cx="250" cy="120" rx="183" ry="54" transform="rotate(-14 250 120)" opacity=".2" />
+  </g>
+  <g stroke="url(#fade)" stroke-width="1.4">
+    <path d="M0 118C98 112 118 235 250 120S420 40 500 112" />
+    <path d="M0 125C98 106 118 228 250 120S420 49 500 107" />
+    <path d="M0 132C98 100 118 221 250 120S420 58 500 102" />
+    <path d="M0 139C98 94 118 214 250 120S420 67 500 97" />
+    <path d="M0 146C98 88 118 207 250 120S420 76 500 92" />
+    <path d="M0 153C98 82 118 200 250 120S420 85 500 87" />
+    <path d="M0 160C98 76 118 193 250 120S420 94 500 82" />
+    <path d="M0 167C98 70 118 186 250 120S420 103 500 77" />
+  </g>
+  <g fill="#85ced1">
+    <path
+      d="M125 50q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13M372 155q1 11 11 12-10 1-11 12-1-11-11-12 10-1 11-12"
+    />
+    <circle cx="110" cy="186" r="3" />
+    <circle cx="397" cy="61" r="3" />
+    <circle cx="317" cy="208" r="2" />
+    <circle cx="208" cy="20" r="2" />
+  </g>
+</svg>

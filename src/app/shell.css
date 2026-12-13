@@ -1,0 +1,33 @@
+.shell-main {
+  container: screen / size;
+  scroll-padding-block: 1rem;
+  padding-block: min(4dvh, 2rem);
+}
+
+@container (width < 60rem) {
+  header:has(~ .shell-main .home-layout) {
+    border-bottom: 0;
+  }
+  header:has(~ .shell-main .home-layout) > div {
+    padding-block: 8px 2px;
+  }
+}
+
+@container screen (height < 26rem) {
+  .placeholder-art {
+    display: none;
+  }
+}
+
+@container screen (height < 26rem) and (width > 34rem) {
+  .placeholder-screen {
+    flex-direction: row;
+    justify-content: center;
+    gap: 2rem;
+  }
+  .placeholder-art {
+    display: grid;
+    width: min(38%, 75cqh);
+    margin: 0;
+  }
+}

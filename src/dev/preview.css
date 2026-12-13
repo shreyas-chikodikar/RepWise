@@ -1,0 +1,5 @@
+/* Keep the development utility set out of the production stylesheet. */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@reference "../theme/global.css";
+@source "./StylePreview.tsx";
+@source "./ComponentPreview.tsx";

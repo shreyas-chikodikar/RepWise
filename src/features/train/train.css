@@ -1,0 +1,41 @@
+.train-page {
+  container: home / inline-size;
+  flex: none;
+}
+.shell-main:has(.train-page) {
+  padding-block: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+  scroll-padding-bottom: 8rem;
+}
+.plan-actions {
+  position: sticky;
+  bottom: calc(-1 * max(1rem, env(safe-area-inset-bottom)));
+  z-index: 1;
+  padding-block: 0.75rem max(1rem, env(safe-area-inset-bottom));
+  background: var(--color-canvas);
+}
+@container screen (height < 28rem) {
+  .plan-actions {
+    position: static;
+  }
+}
+@container home (width < 16rem) {
+  .plan-row {
+    flex-wrap: wrap;
+  }
+  .plan-row > div:first-child {
+    flex-basis: 100%;
+  }
+}
+@container home (width < 22rem) {
+  .plan-row:has(.edit-controls) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .plan-row:has(.edit-controls) > div:first-child {
+    flex-basis: 100%;
+    padding-top: 0.25rem;
+  }
+  .edit-controls {
+    margin-left: auto;
+  }
+}
