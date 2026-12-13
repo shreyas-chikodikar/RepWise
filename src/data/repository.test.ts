@@ -346,3 +346,35 @@ test("a failed discard restores both the pointer and session", async () => {
   await expect(store.discard(before.state, draft)).rejects.toThrow("write interrupted");
   expect(await store.readTraining()).toEqual(before);
 });
+
+test("T02 · each prescribed row and alternative matches the PRD ranges, units and effort", () => {
+  // Per row: working sets, target, minimum RIR (all have a maximum of 2).
+  const expected = [
+    "3x5-8@2 3x6-8@2 2x8-12@2 2x6-10@2 2x12-20@1 2x10-15@1 2x10-15@1 2x6-12@1",
+    "3x6-10@2 3x6-10@2 2x8-12@1 2x10-15@1 3x8-12@1 2x10-15@1",
+    "3x8-12@2 3x8-12@2 2x8-12@1 2x10-15@1 2x12-20@1 2x12-20@1 2x10-15@1 2x10-15@1 2x20-45@1",
+    "3x6-10@2 3x8-12@2 2x12-15@1 3x8-12@1 2x12-20@1 3x10-15@1 2x8-15@1",
+  ];
+  for (const [index, plan] of baseline.entries()) {
+    const prescriptions = expected[index]?.split(" ");
+    expect(plan.rows).toHaveLength(prescriptions?.length ?? 0);
+    for (const [i, row] of plan.rows.entries()) {
+      expect(row.rir[1]).toBe(2);
+      for (const c of row.choices) {
+        const plank = c.exerciseId === "long-plank";
+        expect(`${row.sets}x${c.target.join("-")}@${row.rir[0]}`).toBe(
+          plank ? "2x20-40@1" : prescriptions?.[i],
+        );
+        expect(c.unit).toBe(
+          plank
+            ? "seconds"
+            : row.id === "ub-core"
+              ? "seconds-per-side"
+              : row.id.endsWith("-split")
+                ? "reps-per-leg"
+                : "reps",
+        );
+      }
+    }
+  }
+});

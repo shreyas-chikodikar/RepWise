@@ -1,22 +1,18 @@
 import "./home.css";
 import code from "@material-symbols/svg-400/rounded/code.svg";
-import { type Dispatch, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Dispatch, useLayoutEffect, useRef, useState } from "react";
 import { selectionError } from "../../application/home";
 import { Link } from "react-router";
 import { Button, Icon, Card } from "../../shared/Actions";
 import { Field } from "../../shared/Fields";
 import { ConfirmDialog, Overlay } from "../../shared/Overlay";
-import {
-  type HomeAction,
-  type HomeExamples,
-  type HomeModel,
-  localDay,
-  offsetDay,
-  type Slot,
-} from "./model";
+import { type HomeAction, type HomeExamples, type HomeModel, localDay, type Slot } from "./model";
 import { Attendance, BodyWeight, RecentProgress } from "./Summary";
 import { Picker, Workout } from "./Workout";
-import type { Session, Version } from "../../data/database";
+import { useToday } from "../../shared/useToday";
+import { useWeighIn } from "../body/WeighIn";
+import { reminderDue } from "../../domain/preferences";
+import type { Control, Measurement, Session } from "../../data/database";
 import { Discard, useStart } from "../train/session";
 
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
@@ -24,28 +20,6 @@ const dateLabel = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
 });
-
-function useToday() {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    let timer: number;
-    function refresh() {
-      window.clearTimeout(timer);
-      const now = new Date();
-      setToday(now);
-      const midnight = offsetDay(now, 1);
-      midnight.setHours(0, 0, 0, 0);
-      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime());
-    }
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
-  return today;
-}
 
 function WeightEntry({ onApply }: { onApply: (kg: number) => void }) {
   const [value, setValue] = useState("");
@@ -81,8 +55,9 @@ function WeightEntry({ onApply }: { onApply: (kg: number) => void }) {
 type HomeProps = {
   model: HomeModel;
   sample: boolean;
+  measurements: Measurement[];
   draft?: Session;
-  version: Version;
+  version: Control;
   save: (slot: Slot) => Promise<void>;
   restore: () => void;
   versionKey: string;
@@ -98,6 +73,7 @@ export function Home({
   examples,
   sample,
   draft,
+  measurements,
   version,
   save,
   restore,
@@ -105,6 +81,7 @@ export function Home({
 }: HomeProps) {
   const [dialog, open] = useState<Dialog | null>(null);
   const actions = useStart(version);
+  const weighIn = useWeighIn(version, measurements);
   const today = useToday();
   const { session, workouts } = model;
   const [saving, setSaving] = useState(false);
@@ -205,11 +182,24 @@ export function Home({
             completedDays={model.completedDays}
             weeklyGoal={model.weeklyGoal}
           />
-          <BodyWeight weights={model.weights} onLog={() => open("weight")} />
+          <BodyWeight
+            sample={sample}
+            weights={model.weights}
+            status={weighIn.status}
+            onLog={() => (sample ? open("weight") : weighIn.open())}
+          />
         </div>
         {model.latest && (
           <Card className="home-card">
-            <h2 className="text-title">Last workout</h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <h2 className="text-title">Last workout</h2>
+              <Link
+                className="inline-flex min-h-touch items-center font-bold text-aqua"
+                to={`/history/${model.latest.id}`}
+              >
+                View workout
+              </Link>
+            </div>
             <p className="mt-2 font-semibold text-aqua">
               {model.latest.name} · {model.latest.partial ? "Partial" : "Complete"}
             </p>
@@ -221,6 +211,18 @@ export function Home({
           </Card>
         )}
         {model.progress && <RecentProgress progress={model.progress} />}
+        {!sample &&
+          !draft &&
+          (model.latest || model.weights.length > 0) &&
+          reminderDue(version, today) && (
+            <Link
+              to="/settings#backup"
+              state={{ from: "/" }}
+              className="flex min-h-touch items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 font-semibold text-aqua"
+            >
+              Backup due · Export your records
+            </Link>
+          )}
       </div>
 
       {dialog === "picker" && session.state === "ready" && (
@@ -228,7 +230,8 @@ export function Home({
           <Picker key={versionKey} current={session.slot} {...picker} />
         </Overlay>
       )}
-      {dialog === "weight" && (
+      {weighIn.editor}
+      {dialog === "weight" && sample && (
         <Overlay sheet title="Log body weight" onDismiss={dismiss}>
           <WeightEntry
             onApply={(kg) => change({ type: "weigh", reading: { day: localDay(today), kg } })}

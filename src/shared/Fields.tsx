@@ -4,7 +4,7 @@ import { Icon } from "./Actions";
 
 type FieldProps = Omit<ComponentProps<"input">, "type"> & {
   label: string;
-  type?: "text" | "number";
+  type?: "text" | "number" | "date";
   error?: string;
   hint?: string;
 };

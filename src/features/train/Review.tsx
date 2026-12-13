@@ -2,13 +2,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useReducer, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { repository, StaleData } from "../../data/repository";
-import { emptyName } from "../../domain/plan";
+
 import { slots } from "../../domain/programme";
-import { compareWorkout, difference, finishPlan, latestSession } from "../../domain/review";
-import { exerciseName } from "../../domain/workout";
+import { finishPlan, latestSession } from "../../domain/review";
+
 import { Button, Card } from "../../shared/Actions";
 import { ErrorState, LoadingState } from "../../shared/Feedback";
-import { resultText, setLabel } from "./SetEntry";
+import { WorkoutResults, WorkoutSummary } from "./WorkoutSummary";
 import { writeError } from "./session";
 import { useWorkout } from "./useWorkout";
 
@@ -63,22 +63,19 @@ function ReviewForm({ data }: { data: Data }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const review = log.review ?? { note: "" };
-  const {
-    model,
-    working,
-    status,
-    preserve,
-    defaultNext,
-    selected,
-    warmups,
-    remaining,
-    unfinished,
-  } = finishPlan({ ...session, log }, original.version.next, latestSession(original.history));
-  const { records, comparisons } = compareWorkout(session, original.history);
+  const plan = finishPlan(
+    { ...session, log },
+    original.version.next,
+    latestSession(original.history.filter((h) => h.day <= session.day)),
+  );
+  const { working, status, preserve, defaultNext, selected, unfinished } = plan;
   const changed =
-    stale || conflict || (!saving && !finishing && data.version.revision > version.revision);
+    stale ||
+    conflict ||
+    data.version.generation !== version.generation ||
+    (!saving && !finishing && data.version.revision > version.revision);
   const valid = working.length > 0;
-  const title = session.snapshot.slot === emptyName ? "Custom workout" : session.snapshot.slot;
+
   function back() {
     navigate(`/workout/${session.id}`, { replace: true, state });
   }
@@ -100,101 +97,17 @@ function ReviewForm({ data }: { data: Data }) {
   const partial = status === "partial";
   return (
     <div className="grid gap-4">
-      <Card elevated className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-screen">{title}</h2>
-          <span className="rounded-full bg-selected px-3 py-1 font-semibold text-aqua">
-            {!valid ? "Draft" : partial ? "Partial" : "Complete"}
-          </span>
-        </div>
-        <p className="font-semibold">
-          {session.completedWorkingSets} of {model.total} working sets
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-label text-muted">
-          <span>{warmups} warm-ups</span>
-          <span>{model.skipped} skipped</span>
-          <span>{remaining} unlogged</span>
-        </div>
-        <p className="text-label text-muted">
-          Workout date · <time dateTime={session.day}>{session.day}</time>
-        </p>
-      </Card>
+      <WorkoutSummary session={session} plan={plan} />
       {!valid ? (
         <p role="alert">Complete at least one working set before saving.</p>
       ) : (
         <>
-          <Card className="grid gap-3">
-            <h2 className="text-title">Record changes</h2>
-            {records.length ? (
-              <>
-                {records.map((record) => (
-                  <div key={JSON.stringify(record)} className="border-t border-divider pt-2">
-                    <p className="font-semibold">{record.exercise}</p>
-                    <p className="text-label text-muted">{record.label}</p>
-                    <p className="font-semibold text-aqua">
-                      {record.before} → {record.after} {record.unit}
-                    </p>
-                  </div>
-                ))}
-                {working.some((set) => set.right !== undefined) && (
-                  <p className="text-label text-muted">
-                    Side comparisons use the lower of the two values.
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-muted">
-                {comparisons.size
-                  ? "No new records for comparable sets."
-                  : "No comparable sets yet. This workout will provide a baseline."}
-              </p>
-            )}
-          </Card>
-          <details className="min-w-0 rounded-card bg-surface px-4">
-            <summary className="cursor-pointer rounded-control py-4 font-bold">
-              Exercises and skipped work
-            </summary>
-            <div className="divide-y divide-divider">
-              {Object.values(session.changes).includes(null) && (
-                <p className="py-3">Optional glute machine omitted before starting.</p>
-              )}
-              {model.rows.map(
-                ({ row, exercise, records: sets, settings, remaining, done, target }) => (
-                  <div key={row.id} className="grid gap-2 py-3">
-                    <h3 className="text-body">
-                      {exercise.name} · {done} of {target}
-                    </h3>
-                    {sets.map((set) => {
-                      const previous = comparisons.get(set);
-                      return (
-                        <div key={`${!!set.warmup}-${set.number}`}>
-                          <p className="text-label font-medium text-aqua">
-                            {setLabel(set)} · {exerciseName(row, set.exerciseId)}
-                          </p>
-                          <p>{resultText(set)}</p>
-                          {previous && (
-                            <>
-                              <p className="text-label text-muted">
-                                Previous · {resultText(previous.set)} · {previous.day}
-                              </p>
-                              <p className="text-label font-semibold">
-                                {difference(set, previous.set)}
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {!!remaining && (
-                      <p className="text-label text-muted">
-                        {remaining} {settings.skipped ? "skipped" : "unlogged"}
-                      </p>
-                    )}
-                  </div>
-                ),
-              )}
-            </div>
-          </details>
+          <WorkoutResults
+            session={session}
+            plan={plan}
+            history={data.history}
+            library={data.version.library}
+          />
           <Card className="grid gap-4">
             <label className="grid min-w-0 gap-2 font-semibold">
               Workout note (optional)
@@ -237,6 +150,14 @@ function ReviewForm({ data }: { data: Data }) {
                   ? "This workout keeps your current rotation unless you choose another slot."
                   : `Saving advances your rotation to ${selected}.`}
             </p>
+            {status === "partial" &&
+              session.source === "template" &&
+              !review.override &&
+              plan.following !== defaultNext && (
+                <p className="text-label text-muted">
+                  To advance from {session.snapshot.slot}, select {plan.following} above.
+                </p>
+              )}
             <p className="text-label text-muted">
               {error
                 ? "Draft changes not saved"

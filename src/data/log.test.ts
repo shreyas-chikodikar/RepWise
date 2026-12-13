@@ -133,7 +133,15 @@ test("previous performance matches set number, movement and unit, excluding curr
   const { session } = await write("complete");
   const set = session.log?.sets[0];
   if (!session.log || !set) throw new Error("Missing set");
-  const previous = () => store.previousSet("incline-db-press", "reps", 1);
+  const match = {
+    exerciseId: "incline-db-press",
+    unit: "reps",
+    slot: "Upper B",
+    target: [8, 12],
+    rir: [2, 2],
+    load: "per hand",
+  } as const;
+  const previous = () => store.previousSet(match, 1, day);
   expect(await previous()).toBeUndefined();
   const savedAt = "2026-12-12T10:00:00Z";
   await db.sessions.add({
@@ -151,9 +159,7 @@ test("previous performance matches set number, movement and unit, excluding curr
     },
   });
   expect(await previous()).toEqual({ ...set, savedAt });
-  expect(
-    await store.previousSet("incline-db-press", "reps", 1, "per hand", "Upper A"),
-  ).toBeUndefined();
+  expect(await store.previousSet({ ...match, slot: "Upper A" }, 1, day)).toBeUndefined();
   await db.sessions.add({
     ...session,
     id: "older",
@@ -328,8 +334,15 @@ test("per-side holds require both sides, count once and preserve assistance sepa
     },
   ]);
   await db.sessions.add({ ...session, id: "fixture", status: "partial" });
-  expect(await store.previousSet("side-plank", "seconds-per-side", 1, "total")).toBeUndefined();
-  expect(await store.previousSet("side-plank", "seconds-per-side", 1, "assisted")).toMatchObject({
+  const match = {
+    exerciseId: "side-plank",
+    unit: "seconds-per-side",
+    slot: "Upper B",
+    target: [20, 45],
+    rir: [1, 2],
+  } as const;
+  expect(await store.previousSet({ ...match, load: "total" }, 1, day)).toBeUndefined();
+  expect(await store.previousSet({ ...match, load: "assisted" }, 1, day)).toMatchObject({
     assistanceKg: 15.5,
   });
   expect((await write("undo")).session.log?.unfinished[18]).toMatchObject({

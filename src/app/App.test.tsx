@@ -16,6 +16,8 @@ test.each([
   ["/train", "Train"],
   ["/history", "History"],
   ["/insights", "Insights"],
+  ["/insights/body", "Insights"],
+  ["/insights/review", "Insights"],
   ["/settings", "Settings"],
 ])("%s renders %s with the correct navigation state", (path, title) => {
   const markup = renderRoute(path);

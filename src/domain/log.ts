@@ -151,28 +151,48 @@ export function updateLog(
   const { key, row, number, exercise, warmup } = current;
   const unfinished = { ...log.unfinished };
   const entry = unfinished[key];
-  if (!entry || Object.keys(validateEntry(entry, exercise.unit, warmup)).length)
-    throw new Error("Invalid set");
-  const set: LoggedSet = {
+  if (!entry) throw new Error("Invalid set");
+  const set = recordEntry(entry, {
     rowId: row.id,
-    ...(entry.machine && { machine: entry.machine }),
     number,
     exerciseId: exercise.exerciseId,
     unit: exercise.unit,
-    kg: entry.assisted ? 0 : Number(entry.weight.replace(",", ".")),
-    load: loadType(entry, exercise.exerciseId),
-    ...(entry.assisted && { assistanceKg: Number(entry.assistance?.replace(",", ".")) }),
-    ...(sided(exercise.unit) && { right: Number(entry.right) }),
     ...(warmup && { warmup: true }),
     ...(!warmup && number > row.sets && { extra: true }),
-    amount: Number(entry.amount),
-    rir: entry.rir,
     savedAt: now,
-  };
+  });
   delete unfinished[key];
   const count = completed + Number(!warmup);
   return {
     log: advance(plan, { ...log, unfinished, sets: [...log.sets, set] }, count, current),
     completed: count,
+  };
+}
+
+// Corrections replace only actual values. Keep identity, ordering and time.
+export function recordEntry(
+  entry: Entry,
+  identity: Pick<
+    LoggedSet,
+    "rowId" | "number" | "exerciseId" | "unit" | "warmup" | "extra" | "savedAt"
+  >,
+): LoggedSet {
+  const { rowId, number, exerciseId, unit, warmup, extra, savedAt } = identity;
+  if (Object.keys(validateEntry(entry, unit, warmup)).length) throw new Error("Invalid set");
+  return {
+    rowId,
+    number,
+    exerciseId,
+    unit,
+    savedAt,
+    ...(warmup && { warmup }),
+    ...(extra && { extra }),
+    ...(entry.machine && { machine: entry.machine }),
+    kg: entry.assisted ? 0 : Number(entry.weight.replace(",", ".")),
+    load: loadType(entry, exerciseId),
+    ...(entry.assisted && { assistanceKg: Number(entry.assistance?.replace(",", ".")) }),
+    ...(sided(unit) && { right: Number(entry.right) }),
+    amount: Number(entry.amount),
+    rir: entry.rir,
   };
 }

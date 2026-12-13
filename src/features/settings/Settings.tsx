@@ -1,59 +1,12 @@
-import download from "@material-symbols/svg-400/rounded/download.svg";
+import { lazyScreen } from "../../app/lazyScreen";
 import offline from "@material-symbols/svg-400/rounded/offline_pin.svg";
 import update from "@material-symbols/svg-400/rounded/update.svg";
-import { useState, useSyncExternalStore } from "react";
-import { downloadBackup, storageHelp } from "../../application/storage";
-import { repository } from "../../data/repository";
+import { Suspense, useSyncExternalStore } from "react";
+import { LoadingState } from "../../shared/Feedback";
 import { applyUpdate, getStatus, retryOffline, subscribe } from "../../offline/client";
 import { Button, Card, Icon } from "../../shared/Actions";
 
-function Backup() {
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  async function downloadFile() {
-    setBusy(true);
-    setNotice("");
-    setError("");
-    try {
-      await downloadBackup(repository);
-      setNotice("Download requested. Check your downloads for the JSON file.");
-    } catch (reason) {
-      setError(`Couldn’t create the export. ${storageHelp(reason)}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card className="grid gap-3">
-      <h2 className="flex items-center gap-3 text-title">
-        <span className="flex text-aqua">
-          <Icon src={download} />
-        </span>
-        Local data
-      </h2>
-      <p>
-        Clearing browser data can erase your workouts. Export a copy and keep it somewhere private.
-      </p>
-      <p className="text-muted">
-        The JSON file includes all saved records on this device, including your next workout.
-        Preview changes are excluded. Restore is still in development.
-      </p>
-      <Button className="mt-1" disabled={busy} onClick={downloadFile}>
-        {busy ? "Preparing file…" : "Export JSON"}
-      </Button>
-      <p className="text-muted empty:hidden" role="status">
-        {notice}
-      </p>
-      {error && (
-        <p role="alert" className="text-error">
-          {error}
-        </p>
-      )}
-    </Card>
-  );
-}
-
+const DataControls = lazyScreen(() => import("./DataControls"));
 const labels = {
   development: "Development preview",
   checking: "Checking offline access…",
@@ -64,7 +17,7 @@ const labels = {
 export function Settings({ previewActive }: { previewActive: boolean }) {
   const status = useSyncExternalStore(subscribe, getStatus, getStatus);
   return (
-    <div className="mx-auto grid w-full max-w-xl gap-4">
+    <div className="@container mx-auto grid w-full max-w-5xl flex-none grid-cols-1 gap-4 [overflow-wrap:anywhere]">
       <h1 className="rounded-lg text-screen sm:text-value" tabIndex={-1}>
         Settings
       </h1>
@@ -124,7 +77,11 @@ export function Settings({ previewActive }: { previewActive: boolean }) {
           </Button>
         )}
       </Card>
-      <Backup />
+      <Suspense fallback={<LoadingState label="Loading settings…" />}>
+        <div className="grid grid-cols-1 gap-4 @min-[48rem]:grid-cols-2">
+          <DataControls blocked={previewActive || status.busy} />
+        </div>
+      </Suspense>
     </div>
   );
 }

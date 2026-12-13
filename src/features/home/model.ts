@@ -1,11 +1,9 @@
+import type { Reading } from "../../domain/body";
 import { baseline, type Slot, summaries, type Workouts } from "../../domain/programme";
 export { slots, type Slot } from "../../domain/programme";
 export const workouts = summaries(baseline);
 
-export interface Reading {
-  day: string;
-  kg: number;
-}
+export type { Reading } from "../../domain/body";
 
 export interface HomeModel {
   workouts: Workouts;
@@ -14,7 +12,14 @@ export interface HomeModel {
     | { state: "custom"; completed: number; exercises: number; sets: number; exercise: string }
     | { state: "ready"; slot: Slot }
     | { state: "active"; slot: Slot; completed: number; exercise: string };
-  latest?: { name: string; day: string; partial: boolean; completed: number; note?: string };
+  latest?: {
+    id: string;
+    name: string;
+    day: string;
+    partial: boolean;
+    completed: number;
+    note?: string;
+  };
   completedDays: readonly string[];
   weeklyGoal: number;
   weights: readonly Reading[];
@@ -73,20 +78,7 @@ export function updateHome(model: HomeModel, action: HomeAction): HomeModel {
   }
 }
 
-export function localDay(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-export function offsetDay(date: Date, days: number) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
-}
-
-export function weekOf(date: Date) {
-  const mondayOffset = (date.getDay() + 6) % 7;
-  return Array.from({ length: 7 }, (_, index) => offsetDay(date, index - mondayOffset));
-}
+export { localDay, offsetDay, weekOf } from "../../domain/dates";
 
 export function trendPoints(weights: readonly Reading[]) {
   if (weights.length < 3) return [];

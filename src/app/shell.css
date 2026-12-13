@@ -12,22 +12,3 @@
     padding-block: 8px 2px;
   }
 }
-
-@container screen (height < 26rem) {
-  .placeholder-art {
-    display: none;
-  }
-}
-
-@container screen (height < 26rem) and (width > 34rem) {
-  .placeholder-screen {
-    flex-direction: row;
-    justify-content: center;
-    gap: 2rem;
-  }
-  .placeholder-art {
-    display: grid;
-    width: min(38%, 75cqh);
-    margin: 0;
-  }
-}

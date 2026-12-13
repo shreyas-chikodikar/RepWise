@@ -209,6 +209,7 @@ export function Draft(props: {
               />
             </div>
             <SetEntry
+              day={session.day}
               key={current.key}
               current={current}
               total={rows.length}

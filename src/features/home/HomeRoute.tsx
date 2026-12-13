@@ -5,12 +5,11 @@ import { repository } from "../../data/repository";
 import { Button } from "../../shared/Actions";
 import { ErrorState, LoadingState } from "../../shared/Feedback";
 import { Home } from "./Home";
-import { type HomeExamples, type HomeModel, type Reading, updateHome } from "./model";
+import { type HomeExamples, type HomeModel, updateHome } from "./model";
 
 export interface Preview {
   sample: HomeModel | null;
   sampleVersion?: string;
-  temporary?: { generation: string; revision: number; reading: Reading };
 }
 
 interface Props {
@@ -54,16 +53,13 @@ function Dashboard({ examples, preview, setPreview }: Props) {
     );
 
   const { generation, revision } = data.version;
-  const { temporary } = preview;
   const versionKey = `${generation}-${revision}`;
   const sample = preview.sampleVersion === versionKey ? preview.sample : null;
-  // Apply only transient preview inputs to the current database snapshot.
-  const inputs =
-    temporary?.generation === generation && temporary.revision === revision ? temporary : undefined;
-  let model = sample ?? data.model;
-  if (inputs?.reading) model = updateHome(model, { type: "weigh", reading: inputs.reading });
+  const model = sample ?? data.model;
   return (
     <Home
+      key={sample ? "sample" : "local"}
+      measurements={data.measurements}
       model={model}
       examples={examples}
       sample={!!sample}
@@ -75,17 +71,7 @@ function Dashboard({ examples, preview, setPreview }: Props) {
       dispatch={(action) => {
         if (action.type === "preview" || sample) {
           setPreview({ sample: updateHome(model, action), sampleVersion: versionKey });
-          return;
         }
-        if (action.type === "weigh")
-          setPreview({
-            sample: null,
-            temporary: {
-              generation,
-              revision,
-              reading: action.reading,
-            },
-          });
       }}
     />
   );

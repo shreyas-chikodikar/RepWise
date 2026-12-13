@@ -177,7 +177,7 @@ const initial = {
   used: false,
   custom: false,
 };
-type Data = Awaited<ReturnType<typeof repository.readLibrary>>;
+type Data = Awaited<ReturnType<typeof repository.readHistory>>;
 function Browse({ state: observed, history }: Data) {
   // Keep the just-committed revision visible until the live query catches up.
   const [latest, commit] = useState<Data["state"]>();
@@ -376,12 +376,20 @@ function Browse({ state: observed, history }: Data) {
 }
 
 export function ExerciseLibrary() {
+  const { state } = useLocation();
+  const history = state?.from === "/history";
+  const settings = state?.from === "/settings";
   const [refresh, retry] = useState(0);
-  const data = useLiveQuery(() => repository.readLibrary().catch(() => null), [refresh]);
+  const data = useLiveQuery(() => repository.readHistory().catch(() => null), [refresh]);
   return (
     <div className="train-page mx-auto w-full max-w-2xl">
       <div className="mb-4 flex items-center gap-2">
-        <Link className={iconAction} aria-label="Back to Train" to="/train" replace>
+        <Link
+          className={iconAction}
+          aria-label={settings ? "Back to Settings" : history ? "Back to History" : "Back to Train"}
+          to={settings ? "/settings" : history ? `/history${state.search ?? ""}` : "/train"}
+          replace
+        >
           <Icon src={arrow} />
         </Link>
         <h1 tabIndex={-1} className="text-screen">

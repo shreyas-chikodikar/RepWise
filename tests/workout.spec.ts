@@ -235,6 +235,13 @@ test("a matching prior set informs suggestions without filling the actual entry"
   await expect(weight(page)).toHaveValue("");
   await expect(reps(page)).toHaveValue("");
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await button(page, "Use suggested values").tap();
+  await expect(weight(page)).toHaveValue("12.5");
+  await expect(reps(page)).toHaveValue("11");
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await saved(page);
+  await weight(page).clear();
+  await reps(page).clear();
   await weight(page).pressSequentially("17.25");
   await reps(page).pressSequentially("12");
   await page.getByRole("radio", { name: "1", exact: true }).press("Space");
@@ -559,6 +566,16 @@ test("final review saves all 20 Upper B sets offline once after a failed commit 
     nextAfterSave: "Lower B",
   });
   expect(records[0]?.log?.sets).toHaveLength(20);
+  await reopened.goto(`${origin}/insights`);
+  await reopened.getByRole("radio", { name: "Calendar" }).press("ArrowRight");
+  await expect(reopened.getByText("Rotation in progress")).toBeVisible();
+  await expect(reopened.getByText("1 / 4", { exact: true })).toBeVisible();
+  await expect(reopened.getByText("20 of 20 working sets with exact RIR")).toBeVisible();
+  await screenshot(reopened, "insights-rotation", false);
+  await reopened.getByText("Rotation details").click();
+  await expect(reopened.getByRole("link", { name: /Upper B/ })).toContainText("20 sets");
+  await expect(reopened.getByRole("combobox", { name: "Training rotation" })).toHaveValue("0");
+  expect(await sessions(reopened)).toEqual(records);
 });
 
 test("partial review keeps unfinished input until save, honors override and compares the next workout", async ({
@@ -641,4 +658,332 @@ test("a final review changed in another tab must be reopened", async ({ page, co
   await button(page, "Reopen workout").click();
   await expect(weight(page)).toHaveValue("20");
   await expect(button(page, "Review workout")).toHaveCount(0);
+});
+
+async function saveExample(page: Page, amount = "10") {
+  await startLogging(page);
+  await weight(page).fill("20");
+  await reps(page).fill(amount);
+  await finish(page);
+  await button(page, "Review workout").click();
+  await button(page, "Save partial workout").click();
+  await page.getByRole("link", { name: "View workout" }).click();
+  await expect(button(page, "Repeat workout")).toBeVisible();
+}
+const editFirst = (page: Page) => button(page, "Edit Set 1 · Incline DB press");
+const backHistory = (page: Page) => page.getByRole("link", { name: "Back to History" });
+async function narrow(page: Page) {
+  await checkWidth(page);
+  for (const region of [page.getByRole("main"), page.getByRole("dialog")]) {
+    if (await region.count())
+      expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+}
+
+test("History offline correction reaches profiles, previous sets and review, and repeat survives reload", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByText("Offline ready")).toBeVisible();
+  await context.setOffline(true);
+  await saveExample(page);
+  const detail = page.url();
+  await page.reload();
+  const before = await sessions(page);
+  await editFirst(page).press("Enter");
+  await reps(page).fill("0");
+  await button(page, "Save correction").click();
+  await expect(page.getByText(/Enter reps as a whole/)).toBeVisible();
+  await reps(page).fill("11");
+  await checkAccessibility(page);
+  await screenshot(page, "history-edit", false);
+  await failWrite(page);
+  await repeat(page, "Save correction");
+  await expect(page.getByRole("alert")).toContainText("Storage is full");
+  expect(await sessions(page)).toEqual(before);
+  await repeat(page, "Retry save");
+  await expect(page.getByText("Correction saved")).toBeVisible();
+  await expect(page.getByText(/20 kg × 11 reps/)).toBeVisible();
+  await button(page, "Add note").click();
+  await page.getByLabel("Workout note (optional)").fill("Rechecked first set");
+  await button(page, "Save correction").click();
+  await expect(page.getByText("Rechecked first set")).toBeVisible();
+  const corrected = await sessions(page);
+  expect(corrected[0]?.revision).toBe((before[0]?.revision ?? 0) + 2);
+  expect(corrected[0]?.finishedAt).toBe(before[0]?.finishedAt);
+  expect(corrected[0]?.log?.sets[0]?.savedAt).toBe(before[0]?.log?.sets[0]?.savedAt);
+  await backHistory(page).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByText("Rechecked first set")).toBeVisible();
+  await expect(page.getByText(/1 of 3 workouts/)).toBeVisible();
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Exercises", exact: true }).click();
+  await page.getByLabel("Search exercises").fill("Incline DB press");
+  await page.getByRole("button", { name: /Incline DB press/ }).click();
+  await page.getByText("Personal records").click();
+  await expect(page.getByText(/Best reps at 20 kg per hand/)).toContainText("11 reps");
+  await expect(page.getByText(/20 kg × 11 reps/)).toBeVisible();
+  await button(page, "Close").click();
+  await backHistory(page).click();
+  await page.getByRole("link", { name: /Upper B/ }).click();
+  await failWrite(page);
+  await repeat(page, "Repeat workout");
+  await expect(page.getByRole("alert")).toContainText("Storage is full");
+  expect(await sessions(page)).toEqual(corrected);
+  await repeat(page, "Repeat workout");
+  await expect(page.getByText("0 of 20 sets completed")).toBeVisible();
+  const draft = page.url();
+  await page.reload();
+  await button(page, "Skip check-in").click();
+  await expect(page.getByText(/Previous workout · 20 kg × 11 reps/)).toBeVisible();
+  await expect(reps(page)).toHaveValue("");
+  await expect(weight(page)).toHaveValue("");
+  await weight(page).fill("20");
+  await reps(page).fill("12");
+  await finish(page);
+  await button(page, "Review workout").click();
+  await expect(page.getByText("11 → 12 reps")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(detail);
+  await expect(other.getByRole("link", { name: "Resume workout" })).toHaveAttribute(
+    "href",
+    new URL(draft).pathname,
+  );
+  await expect(button(other, "Repeat workout")).toHaveCount(0);
+  expect(await sessions(page)).toHaveLength(2);
+  expect((await sessions(page)).find((s) => s.status === "partial")).toEqual(corrected[0]);
+  await editFirst(other).click();
+  await reps(other).fill("13");
+  await button(other, "Save correction").click();
+  await expect(page.getByRole("alert")).toContainText("changed in another tab");
+  await expect(page.getByText("No new records for comparable sets.")).toBeVisible();
+  await button(page, "Reopen workout").click();
+  await button(page, "Review workout").click();
+  await button(page, "Save partial workout").click();
+  await expect(page.getByText(/12 reps at 20 kg per hand · 13 previously/)).toBeVisible();
+  await expect(page.getByText(/2 of 3 workouts/)).toBeVisible();
+});
+
+test("History calendar, combined filters, keyboard navigation and responsive detail", async ({
+  page,
+}) => {
+  await page.goto(`${origin}/history`);
+  await expect(page.getByText("No saved workouts yet")).toBeVisible();
+  await saveExample(page);
+  await backHistory(page).click();
+  await screenshot(page, "history-mobile", false);
+  const date = (await sessions(page))[0]?.day ?? "";
+  const marker = page.getByRole("button", { name: /, 1 workout$/ });
+  await marker.press("Enter");
+  await expect(marker).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Previous month").click();
+  await expect(marker).toHaveCount(0);
+  await button(page, "Next month").click();
+  await expect(marker).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Filters" }).press("Enter");
+  await page.getByLabel("From", { exact: true }).fill(date);
+  await page.getByLabel("To", { exact: true }).fill("2000-01-01");
+  await expect(page.getByRole("alert")).toContainText("end date");
+  await page.getByLabel("To", { exact: true }).fill(date);
+  await page.getByRole("combobox", { name: "Exercise" }).selectOption("incline-db-press");
+  const workout = page.getByRole("combobox", { name: "Workout" });
+  await workout.selectOption("Lower B");
+  await expect(page.getByText("No matching workouts")).toBeVisible();
+  await workout.selectOption("Upper B");
+  await checkAccessibility(page);
+  for (const width of [320, 360, 390, 430, 844, 1440]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 900 });
+    await narrow(page);
+    if (width === 1440) await screenshot(page, "history-desktop", false);
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html{font-size:200%}" });
+  await narrow(page);
+  await page.getByRole("link", { name: /Upper B/ }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Saved workout" })).toBeFocused();
+  await narrow(page);
+  await editFirst(page).click();
+  await narrow(page);
+  await page.keyboard.press("Escape");
+  await expect(editFirst(page)).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(editFirst(page)).toBeVisible();
+  await screenshot(page, "history-detail", false);
+  await checkAccessibility(page);
+  await backHistory(page).click();
+  await expect(page.getByRole("status")).toContainText("Incline DB press");
+  await button(page, "Clear filters").click();
+  await expect(page.getByRole("status")).toContainText("All dates");
+});
+
+test("History rejects stale corrections across tabs", async ({ page, context }) => {
+  await saveExample(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await editFirst(page).click();
+  await reps(page).fill("15");
+  await editFirst(other).click();
+  await reps(other).fill("9");
+  await button(other, "Save correction").click();
+  await expect(other.getByText("Correction saved")).toBeVisible();
+  await button(page, "Save correction").click();
+  await expect(page.getByRole("alert")).toContainText("changed in another tab");
+  await button(page, "View latest workout").click();
+  await expect(page.getByText(/20 kg × 9 reps/)).toBeVisible();
+  expect((await sessions(page))[0]?.log?.sets[0]?.amount).toBe(9);
+});
+
+test("Insights opens offline with no made-up history, supports keyboard views and separates partial attendance", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByText("Offline ready")).toBeVisible();
+  await context.setOffline(true);
+  await page.goto(`${origin}/insights`);
+  await expect(page.getByText("No workouts in this period")).toBeVisible();
+  await page.getByRole("radio", { name: "Calendar" }).press("ArrowRight");
+  await expect(page.getByText("No completed template yet")).toBeVisible();
+  await checkAccessibility(page);
+  await saveExample(page, "9");
+  await page.goto(`${origin}/insights`);
+  await page.reload();
+  await expect(page.getByText(/0 complete · 1 partial/)).toBeVisible();
+  await page.getByLabel("Calendar period").selectOption("1");
+  await page.getByText("Weekly attendance").click();
+  await expect(page.getByRole("link", { name: /Upper B/ })).toBeVisible();
+  await page.getByRole("radio", { name: "Calendar" }).press("ArrowRight");
+  await expect(page.getByText("No completed template yet")).toBeVisible();
+  await page.getByRole("radio", { name: "Rotation" }).press("ArrowLeft");
+  await page.getByText("Incline DB press", { exact: true }).click();
+  await expect(page.getByText(/planned sets are incomplete/)).toBeVisible();
+  await expect(page.getByText("No answers")).toHaveCount(3);
+  await checkAccessibility(page);
+});
+
+test("Insights uses real working sets, records and trends and refreshes after a correction in another tab", async ({
+  page,
+  context,
+}) => {
+  await saveExample(page, "9");
+  await button(page, "Repeat workout").click();
+  await option(page, "Sleep", "Poor").tap();
+  await option(page, "Energy", "High").tap();
+  await button(page, "Continue").click();
+  for (const count of ["11", "10", "9"]) {
+    await weight(page).fill("20");
+    await reps(page).fill(count);
+    await finish(page);
+  }
+  await expect(
+    page.getByRole("heading", { name: "Dedicated lat pulldown", level: 2 }),
+  ).toBeVisible();
+  await page.getByLabel("Weight (kg)", { exact: true }).fill("30");
+  await reps(page).fill("9");
+  await option(page, "Reps in reserve (RIR)", "Unsure").tap();
+  await button(page, "Complete set").click();
+  await saved(page);
+  await button(page, "Review workout").click();
+  await button(page, "Save partial workout").click();
+  await page.getByRole("link", { name: "View workout" }).click();
+  const detail = page.url();
+  const original = await sessions(page);
+  await page.goto(`${origin}/insights`);
+  await expect(page.getByText("4 of 5 working sets with exact RIR")).toBeVisible();
+  await expect(page.getByText("1 of 1 answer")).toBeVisible();
+  await expect(page.getByText("0 of 1 answer")).toBeVisible();
+  await expect(page.getByText("Set 1 · +2 reps")).toBeVisible();
+  await expect(page.getByRole("img", { name: /oldest first · 9, 11/ })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Chest" }).first()).toContainText(
+    "4 direct sets",
+  );
+  await screenshot(page, "insights-mobile", false);
+  await page.getByRole("radio", { name: "Direct", exact: true }).press("ArrowRight");
+  await expect(page.getByRole("listitem").filter({ hasText: "Triceps" }).first()).toContainText(
+    "4 indirect sets",
+  );
+  await page.getByRole("radio", { name: "Indirect", exact: true }).press("ArrowLeft");
+  await page.locator("summary").filter({ hasText: "Incline DB press" }).press("Enter");
+  await expect(page.getByText(/Hold the load/)).toBeVisible();
+  await page.getByText("Personal records").filter({ visible: true }).click();
+  await expect(page.getByText(/Best reps at 20 kg per hand/)).toContainText("11 reps");
+  await checkAccessibility(page);
+  for (const width of [320, 360, 390, 430, 844, 1440]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 950 });
+    await narrow(page);
+  }
+  await page.locator("summary").filter({ hasText: "Incline DB press" }).click();
+  await page.getByRole("main").evaluate((el) => el.scrollTo(0, 0));
+  await screenshot(page, "insights-desktop", false);
+  await page.locator("summary").filter({ hasText: "Incline DB press" }).click();
+  expect(await sessions(page)).toEqual(original);
+  const other = await context.newPage();
+  await other.goto(detail);
+  await editFirst(other).click();
+  await reps(other).fill("12");
+  await button(other, "Save correction").click();
+  await expect(other.getByText("Correction saved")).toBeVisible();
+  await expect(page.getByText("Set 1 · +3 reps")).toBeVisible();
+  await expect(page.getByText(/Best reps at 20 kg per hand/)).toContainText("12 reps");
+  await page.getByText(/Matched history · 2/).click();
+  await page.getByText("All muscle groups").click();
+  await page.getByText("Weekly sets", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Muscle group", exact: true }).selectOption("Triceps");
+  await expect(
+    page
+      .getByRole("table", { name: "Weekly working sets for Triceps" })
+      .locator("tbody tr")
+      .first()
+      .getByRole("cell")
+      .last(),
+  ).toHaveText("4");
+  await page.getByText("Weekly attendance").click();
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addStyleTag({ content: "html {font-size:200%}" });
+  await narrow(page);
+  await checkAccessibility(page);
+  await page
+    .getByRole("link", { name: /View workout/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Saved workout", level: 1 })).toBeVisible();
+  await expect(page.getByText(/20 kg × 12 reps/)).toBeVisible();
+});
+
+test("T01 and T03 · Monday keeps the missed slot and a suggestion needs explicit effort and confirmation", async ({
+  page,
+  context,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-11T12:00:00Z"));
+  await page.goto(origin);
+  await page.getByRole("radio", { name: /Upper B/ }).check();
+  await button(page, "Save next workout").click();
+  await expect(button(page, "Start workout")).toBeVisible();
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByText("Offline ready")).toBeVisible();
+  await context.setOffline(true);
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00Z"));
+  await page.goto(origin);
+  await expect(button(page, "Upper B, change next workout")).toBeVisible();
+  await button(page, "Start workout").tap();
+  await button(page, "Skip check-in").tap();
+  await weight(page).fill("20");
+  await reps(page).fill("10");
+  await finish(page);
+  await button(page, "Use suggested values").tap();
+  await expect(weight(page)).toHaveValue("20");
+  await expect(reps(page)).toHaveValue("10");
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await checkAccessibility(page);
+  await saved(page);
+  expect((await sessions(page))[0]?.completedWorkingSets).toBe(1);
+  await finish(page);
+  await button(page, "Review workout").tap();
+  await expect(page.getByText("To advance from Upper B, select Lower B above.")).toBeVisible();
+  await page.getByLabel("Next workout").selectOption("Lower B");
+  await button(page, "Save partial workout").tap();
+  await expect(button(page, "Lower B, change next workout")).toBeVisible();
+  expect((await sessions(page))[0]?.completedWorkingSets).toBe(2);
 });

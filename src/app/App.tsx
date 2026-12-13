@@ -1,17 +1,23 @@
+import { lazyScreen } from "./lazyScreen";
 import { lazy, Suspense, useLayoutEffect, useState, useRef } from "react";
 import { Route, Routes, useLocation } from "react-router";
 import { HomeRoute, type Preview } from "../features/home/HomeRoute";
 import type { HomeExamples } from "../features/home/model";
 import { LoadingState } from "../shared/Feedback";
-import { destinations, Placeholder, Shell, UnknownRoute } from "./Shell";
+import { Shell, UnknownRoute } from "./Shell";
 import { Settings } from "../features/settings/Settings";
-import { Review } from "../features/train/Review";
+import { Insights } from "../features/insights/Insights";
+import { History } from "../features/history/History";
+
 import { Training } from "../features/train/Training";
 
-const ExerciseLibrary = lazy(() =>
-  import("../features/library/ExerciseLibrary").then((module) => ({
-    default: module.ExerciseLibrary,
-  })),
+const Review = lazyScreen(
+  async () => ({ default: (await import("../features/train/Review")).Review }),
+  true,
+);
+const ExerciseLibrary = lazyScreen(
+  async () => ({ default: (await import("../features/library/ExerciseLibrary")).ExerciseLibrary }),
+  true,
 );
 const Styles = import.meta.env.DEV ? lazy(() => import("../dev/StylePreview")) : null;
 const Components = import.meta.env.DEV ? lazy(() => import("../dev/ComponentPreview")) : null;
@@ -22,6 +28,14 @@ function RouteFocus() {
   useLayoutEffect(() => {
     const heading = document.querySelector("main h1");
     document.title = heading ? `${heading.textContent} · RepWise` : "RepWise";
+    if (
+      previous.current.pathname === "/history" &&
+      location.pathname === "/history" &&
+      previous.current.search !== location.search
+    ) {
+      previous.current = location;
+      return;
+    }
     if (previous.current.key !== location.key) {
       const returning =
         previous.current.pathname === "/settings" &&
@@ -42,7 +56,7 @@ export function App({ examples }: { examples?: HomeExamples }) {
     <Suspense
       fallback={
         <main className="safe-frame">
-          <LoadingState label="Loading preview…" />
+          <LoadingState label="Loading screen…" />
         </main>
       }
     >
@@ -59,11 +73,11 @@ export function App({ examples }: { examples?: HomeExamples }) {
           <Route path="/train/edit/:id" element={<Training screen="edit" />} />
           <Route path="/workout/:id/review" element={<Review />} />
           <Route path="/workout/:id" element={<Training screen="draft" />} />
-          {destinations
-            .filter((item) => item.path !== "/" && item.path !== "/train")
-            .map((item) => (
-              <Route key={item.path} path={item.path} element={<Placeholder item={item} />} />
-            ))}
+          <Route path="/history" element={<History />} />
+          <Route path="/history/:id" element={<History />} />
+          <Route path="/insights" element={<Insights />} />
+          <Route path="/insights/body" element={<Insights tab="Body" />} />
+          <Route path="/insights/review" element={<Insights tab="AI review" />} />
           <Route
             path="/settings"
             element={<Settings previewActive={preview.sample?.session.state === "active"} />}

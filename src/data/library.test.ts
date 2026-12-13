@@ -47,6 +47,11 @@ test("catalogue has 116 distinct profiles, all programme choices and every presc
     "lat-pulldown",
   ]);
   expect(exercises.some((e) => matches(e, "cable"))).toBe(false);
+  for (const query of ["incline DB press", "incline dumbbell press"]) {
+    expect(exercises.filter((e) => matches(e, query)).map((e) => e.id)).toContain(
+      "incline-db-press",
+    );
+  }
 });
 test("missing increments stay unknown, invalid values are rejected and decimal commas supported", () => {
   expect(parseIncrement(" ")).toBeUndefined();
@@ -76,7 +81,7 @@ const custom: Exercise = {
   setup: "Use the wall",
 };
 test("custom entries persist, reject stale changes, and snapshot into empty workouts and backups", async () => {
-  const { state } = await store.readLibrary();
+  const { state } = await store.readHistory();
   const operation = { type: "create" as const, exercise: custom };
   const version = await store.saveLibrary(state, operation);
   await expect(store.saveLibrary(state, operation)).rejects.toBeInstanceOf(StaleData);
@@ -115,7 +120,7 @@ test("setup identity survives renaming and duplicate labels cannot merge histori
   expect(one.preferences[id]?.setups?.[0]?.name).toBe("Stack A");
 });
 test("previous performance, records, pending values and Undo stay with their machine", async () => {
-  let version = (await store.readLibrary()).state;
+  let version = (await store.readHistory()).state;
   for (const setup of [first, second])
     version = await store.saveLibrary(version, { type: "setup", id, setup });
   async function record(machine: { id: string; name: string }, weight: string) {
@@ -148,7 +153,19 @@ test("previous performance, records, pending values and Undo stay with their mac
   expect(compareWorkout(b, [a]).comparisons.size).toBe(0);
   expect(compareWorkout(b, [a]).records).toEqual([]);
   const previous = (machine?: string) =>
-    store.previousSet(id, "reps", 1, "total", "Upper A", [5, 8], machine);
+    store.previousSet(
+      {
+        exerciseId: id,
+        unit: "reps",
+        load: "total",
+        slot: "Upper A",
+        target: [5, 8],
+        rir: [2, 2],
+        machineId: machine,
+      },
+      1,
+      "2026-12-13",
+    );
   expect(await previous()).toBeUndefined();
   expect((await previous("a"))?.kg).toBe(35);
   expect((await previous("b"))?.kg).toBe(50);
@@ -158,5 +175,5 @@ test("previous performance, records, pending values and Undo stay with their mac
   expect(result.records).toContainEqual(
     expect.objectContaining({ label: "Heaviest load", before: 35, after: 37.5 }),
   );
-  expect((await store.readLibrary()).history).toHaveLength(3);
+  expect((await store.readHistory()).history).toHaveLength(3);
 });

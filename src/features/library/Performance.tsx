@@ -1,6 +1,7 @@
+import { emptyName } from "../../domain/plan";
 import type { Session } from "../../data/database";
-import { type LoggedSet, loadType, unitNames } from "../../domain/log";
-import { metrics, targetFor } from "../../domain/review";
+import { type LoggedSet, unitNames } from "../../domain/log";
+import { personalRecords, workingHistory } from "../../domain/review";
 import { resultText, setLabel } from "../train/SetEntry";
 
 interface Result {
@@ -10,37 +11,23 @@ interface Result {
 }
 function groupsFor(id: string, history: Session[]) {
   const groups = new Map<string, { label: string; results: Result[] }>();
-  for (const session of history) {
-    for (const set of session.log?.sets ?? []) {
-      if (set.exerciseId !== id || set.warmup) continue;
-      const target = targetFor(session.snapshot, set);
-      const load = set.load ?? loadType({}, set.exerciseId);
-      const key = JSON.stringify([set.machine?.id, session.snapshot.slot, target, set.unit, load]);
-      const label = [
-        set.machine?.name ?? "Unspecified equipment",
-        session.source === "empty" ? "Custom workout" : session.snapshot.slot,
-        `${target?.join("–")} ${unitNames[set.unit].toLowerCase()}`,
-        load,
-      ].join(" · ");
-      const group = groups.get(key) ?? { label, results: [] };
-      group.results.push({ set, day: session.day, sessionId: session.id });
-      groups.set(key, group);
-    }
+  for (const { session, set, target, load, key } of workingHistory(history)) {
+    if (set.exerciseId !== id) continue;
+    const label = [
+      set.machine?.name ?? "Unspecified equipment",
+      session.snapshot.slot === emptyName ? "Custom workout" : session.snapshot.slot,
+      `${target?.join("–")} ${unitNames[set.unit].toLowerCase()}`,
+      load,
+    ].join(" · ");
+    const group = groups.get(key) ?? { label, results: [] };
+    group.results.push({ set, day: session.day, sessionId: session.id });
+    groups.set(key, group);
   }
   return groups;
 }
 
 function PerformanceGroup({ label, results }: { label: string; results: Result[] }) {
-  const ordered = [...results].sort((a, b) => b.set.savedAt.localeCompare(a.set.savedAt));
-  const records = new Map<string, { value: number; unit: string; day: string }>();
-  for (const { set, day } of ordered) {
-    for (const m of metrics(set)) {
-      if (set.kg === 0 && m.unit === "kg" && set.assistanceKg === undefined) continue;
-      const best = records.get(m.label);
-      if (!best || (m.lower ? m.value < best.value : m.value > best.value))
-        records.set(m.label, { ...m, day });
-    }
-  }
+  const records = personalRecords(results);
   return (
     <section className="grid gap-2 rounded-control bg-canvas p-3">
       <h4 className="text-aqua">{label}</h4>
@@ -61,7 +48,7 @@ function PerformanceGroup({ label, results }: { label: string; results: Result[]
         </ul>
       </details>
       <ul className="grid gap-2 text-label">
-        {ordered.map(({ set, sessionId, day }) => (
+        {results.map(({ set, sessionId, day }) => (
           <li key={[sessionId, set.rowId, set.number].join("/")}>
             <span className="text-muted">
               {day} · {setLabel(set)}

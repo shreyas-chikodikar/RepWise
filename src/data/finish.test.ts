@@ -1,8 +1,9 @@
+import { trainingReport } from "../domain/training";
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { projectHome } from "../application/home";
 import { createBackup } from "../application/storage";
-import type { Action, Edit, LoggedSet } from "../domain/log";
+import { sided, type Action, type Edit, type LoggedSet } from "../domain/log";
 import { emptyName } from "../domain/plan";
 import { compareWorkout, finishPlan } from "../domain/review";
 import { RepWiseDatabase, type Session } from "./database";
@@ -171,7 +172,8 @@ test("custom and repeated sessions preserve the selection, and Lower B wraps to 
 });
 
 test("records require a comparable baseline and exclude warm-ups, other targets and load conventions", async () => {
-  const { session } = await complete();
+  const { session: draftSession, version } = await complete();
+  const session = await store.finish(version, draftSession);
   const log = session.log;
   const first = log?.sets[0];
   if (!log || !first) throw new Error("Missing set");
@@ -179,16 +181,17 @@ test("records require a comparable baseline and exclude warm-ups, other targets 
     ...session,
     log: { ...log, sets: [{ ...first, ...values }] },
   });
-  const heavier = variant({ kg: 25 });
+  const heavier = { ...variant({ kg: 25 }), id: "later", day: "2026-12-14" };
+  const prior = { ...session, id: "prior", day: "2026-12-12" };
   expect(compareWorkout(heavier, []).records).toEqual([]);
   expect(compareWorkout(heavier, [session]).records.map((record) => record.label)).toEqual([
     "Heaviest load",
     "Best load for 10 reps",
   ]);
-  expect(compareWorkout(variant({ amount: 12 }), [session]).records).toMatchObject([
+  expect(compareWorkout(variant({ amount: 12 }), [prior]).records).toMatchObject([
     { before: 10, after: 12 },
   ]);
-  expect(compareWorkout(variant({ amount: 8 }), [session]).records).toEqual([]);
+  expect(compareWorkout(variant({ amount: 8 }), [prior]).records).toEqual([]);
   const changed: Session = {
     ...session,
     snapshot: {
@@ -207,9 +210,61 @@ test("records require a comparable baseline and exclude warm-ups, other targets 
   ]);
   expect(result.records).toEqual([]);
   expect(result.comparisons.size).toBe(0);
-  const assisted = (kg: number) => variant({ load: "assisted", assistanceKg: kg, kg: 0 });
+  const assisted = (kg: number) => ({
+    ...variant({ load: "assisted", assistanceKg: kg, kg: 0 }),
+    id: String(kg),
+    day: kg === 15 ? "2026-12-12" : day,
+  });
   expect(compareWorkout(assisted(10), [assisted(15)]).records).toMatchObject([
     { before: 15, after: 10, unit: "kg" },
   ]);
   expect(compareWorkout(assisted(20), [assisted(15)]).records).toEqual([]);
+});
+
+test("a complete rotation survives restore with all 71 sets, attendance and next slot intact", async () => {
+  const days = [day, "2026-12-15", "2026-12-17", "2026-12-19"];
+  const slots = ["Upper B", "Lower B", "Upper A", "Lower A"];
+  for (const [i, date] of days.entries()) {
+    const active = await store.claimDraft((await store.readHome()).state, date, "Europe/Berlin");
+    expect(active.snapshot.slot).toBe(slots[i]);
+    await write("skip");
+    for (const row of active.snapshot.rows) {
+      const exercise = row.choices[0];
+      if (!exercise) throw new Error("Missing exercise");
+      const amount = String(exercise.target[0]);
+      for (let set = 0; set < row.sets; set++) {
+        await write({
+          type: "entry",
+          value: { weight: "10", amount, rir: "2", ...(sided(exercise.unit) && { right: amount }) },
+        });
+        await write("complete");
+      }
+    }
+    const { session, version } = await draft();
+    expect((await store.finish(version, session)).status).toBe("complete");
+  }
+  const file = await createBackup(store);
+  const copy = new RepWiseDatabase(crypto.randomUUID());
+  try {
+    const restored = new Repository(copy);
+    await restored.restore((await restored.readHome()).state, JSON.stringify(file));
+    const home = await restored.readHome();
+    expect(home.state.next).toBe("Upper B");
+    expect(home.completedDays.sort()).toEqual(days);
+    expect(projectHome(home).latest).toMatchObject({ name: "Lower A", partial: false });
+    const { records } = await restored.snapshot();
+    expect(records.sessions).toEqual(file.records.sessions);
+    const report = trainingReport(
+      records.sessions,
+      home.state.library,
+      new Date(2026, 11, 19, 12),
+      { rotation: 0 },
+    );
+    expect(report.sessions).toHaveLength(4);
+    expect(report.sets).toBe(71);
+    expect(report.effort.average).toBe(2);
+    expect(report.volume.reduce((n, v) => n + v.direct, 0)).toBe(71);
+  } finally {
+    await copy.delete();
+  }
 });

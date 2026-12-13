@@ -3,7 +3,9 @@ import { type Plan, reorder, selectExercise } from "./plan";
 import type { Prescription } from "./programme";
 
 // All changes are keyed by snapshot row, even when two rows use the same movement.
+type Preset = Pick<LoggedSet, "exerciseId" | "machine" | "load">;
 interface Adjustment {
+  presets?: Readonly<Record<number, Preset>>;
   exerciseId?: string;
   extra?: number;
   skipped?: boolean;
@@ -63,7 +65,8 @@ export function workout(plan: Plan, log: WorkoutLog, completed: number) {
         (warmup
           ? 1 + records.reduce((max, s) => (s.warmup ? Math.max(max, s.number) : max), 0)
           : next);
-      const choice = correction?.exerciseId ?? settings.exerciseId;
+      const preset = correction ? undefined : settings.presets?.[warmup ? next : number];
+      const choice = correction?.exerciseId ?? preset?.exerciseId ?? settings.exerciseId;
       const row = choice ? selectExercise(original, choice) : original;
       const exercise = row.choices[0];
       if (!exercise) throw new Error("Missing exercise");
@@ -85,6 +88,7 @@ export function workout(plan: Plan, log: WorkoutLog, completed: number) {
         original,
         slot: plan.slot,
         settings,
+        preset,
         exercise,
         number,
         warmup,
@@ -131,7 +135,7 @@ export function advance(plan: Plan, log: WorkoutLog, completed: number, current:
   return { ...next, layout: { ...next.layout, active: active?.row.id } };
 }
 
-function restoreEntry(set: LoggedSet): Entry {
+export function restoreEntry(set: LoggedSet): Entry {
   return {
     ...(set.machine && { machine: set.machine }),
     weight: String(set.kg),
@@ -226,7 +230,7 @@ export function manage(plan: Plan, log: WorkoutLog, completed: number, command: 
     case "swap":
       if (pending && remaining && !settings.correction) {
         selectExercise(row, command.exerciseId);
-        return update({ exerciseId: command.exerciseId }, row.id);
+        return update({ exerciseId: command.exerciseId, presets: undefined }, row.id);
       }
   }
   throw new Error("This change is unavailable");

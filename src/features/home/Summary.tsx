@@ -1,7 +1,15 @@
 import add from "@material-symbols/svg-400/rounded/add.svg";
 import check from "@material-symbols/svg-400/rounded/check.svg";
 import trend from "@material-symbols/svg-400/rounded/trending_up.svg";
-import { useId } from "react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import {
+  readingDate,
+  daysBetween,
+  weightLabel,
+  observedChange,
+  changeLabel,
+} from "../../domain/body";
 import { Card, Icon } from "../../shared/Actions";
 import { type HomeModel, localDay, type Reading, trendPoints, weekOf } from "./model";
 
@@ -64,19 +72,17 @@ export function Attendance({
 }
 
 function WeightChart({ weights }: { weights: readonly Reading[] }) {
-  const id = useId();
   const points = trendPoints(weights);
   const first = weights[0];
   const last = weights.at(-1);
   const end = points.at(-1);
   if (!first || !last || !end) return null;
-  // Horizontal tangents at the readings keep the curve inside measured values.
   const path = points
     .map(({ x, y }, i) => {
-      const previous = points[i - 1];
-      if (!previous) return `M${x} ${y}`;
-      const mid = (x + previous.x) / 2;
-      return `C${mid} ${previous.y} ${mid} ${y} ${x} ${y}`;
+      const prev = weights[i - 1];
+      const current = weights[i];
+      const adjacent = prev && current && daysBetween(prev.day, current.day) === 1;
+      return `${adjacent ? "L" : "M"}${x} ${y}`;
     })
     .join(" ");
   return (
@@ -87,34 +93,37 @@ function WeightChart({ weights }: { weights: readonly Reading[] }) {
       preserveAspectRatio="none"
     >
       <title>{`Weight trend over ${weights.length} readings, from ${first.kg} kg on ${first.day} to ${last.kg} kg on ${last.day}`}</title>
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity="0.22" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${path} V52 H4 Z`} fill={`url(#${id})`} />
       <path
         d={path}
         stroke="currentColor"
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
-        strokeLinecap="round"
         fill="none"
       />
       <path
-        d={`M${end.x} ${end.y}h0`}
+        d={points.map(({ x, y }) => `M${x} ${y}h0`).join(" ")}
         stroke="currentColor"
         strokeLinecap="round"
-        strokeWidth={6}
+        strokeWidth={5}
         vectorEffect="non-scaling-stroke"
       />
     </svg>
   );
 }
 
-export function BodyWeight({ weights, onLog }: { weights: readonly Reading[]; onLog: () => void }) {
+export function BodyWeight({
+  weights,
+  sample,
+  status,
+  onLog,
+}: {
+  sample: boolean;
+  status: ReactNode;
+  weights: readonly Reading[];
+  onLog: () => void;
+}) {
   const latest = weights.at(-1);
+  const change = observedChange(weights.slice(-2));
   return (
     <Card className="home-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -122,7 +131,7 @@ export function BodyWeight({ weights, onLog }: { weights: readonly Reading[]; on
           <h2 className="text-title">Body weight</h2>
           {latest && (
             <p className="mt-1 font-display text-value font-extrabold tracking-tight tabular-nums">
-              {latest.kg.toFixed(1)} kg
+              {weightLabel(latest.kg)}
             </p>
           )}
         </div>
@@ -138,6 +147,13 @@ export function BodyWeight({ weights, onLog }: { weights: readonly Reading[]; on
           </span>
         </button>
       </div>
+      {latest && (
+        <p className="text-label text-muted">
+          {readingDate(latest.day)}
+          {change &&
+            ` · ${changeLabel(change.delta)} in ${change.days} ${change.days === 1 ? "day" : "days"}`}
+        </p>
+      )}
       {weights.length >= 3 ? (
         <WeightChart weights={weights} />
       ) : (
@@ -146,6 +162,15 @@ export function BodyWeight({ weights, onLog }: { weights: readonly Reading[]; on
             ? "Add readings on three different days to see a trend."
             : "Log your first weigh-in to start tracking changes."}
         </p>
+      )}
+      {status}
+      {!sample && (
+        <Link
+          to="/insights/body"
+          className="-mb-2 mt-1 inline-flex min-h-touch items-center rounded-lg font-semibold text-aqua"
+        >
+          View body insights
+        </Link>
       )}
     </Card>
   );
@@ -165,7 +190,7 @@ export function RecentProgress({ progress }: { progress: NonNullable<HomeModel["
         </span>
       </div>
       <p className="mt-1 text-label text-muted">
-        {progress.latestReps} reps at {progress.load} · {progress.previousReps} last session
+        {progress.latestReps} reps at {progress.load} · {progress.previousReps} previously
       </p>
     </Card>
   );

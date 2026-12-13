@@ -1,3 +1,6 @@
+import type { Coaching } from "../domain/coaching";
+import type { Preferences } from "../domain/preferences";
+import type { Reading } from "../domain/body";
 import type { Library } from "../domain/library";
 import type { WorkoutLog } from "../domain/log";
 import Dexie, { type Table } from "dexie";
@@ -10,11 +13,12 @@ export interface Version {
   revision: number;
 }
 
-export interface Control extends Version {
+export interface Control extends Version, Preferences {
   id: "local";
   next: Slot | null;
   openSessionId: string | null;
-  weeklyGoal: number;
+  backupDay?: string;
+  coaching?: Coaching;
   library?: Library;
   changedAt: string;
 }
@@ -30,6 +34,7 @@ export interface Session {
   currentRowId: string | null;
   completedWorkingSets: number;
   log?: WorkoutLog;
+  repeatedFrom?: string;
   finishedAt?: string;
   note?: string;
   nextAfterSave?: Slot | null;
@@ -37,9 +42,7 @@ export interface Session {
   changedAt: string;
 }
 
-export interface Measurement {
-  day: string;
-  kg: number;
+export interface Measurement extends Reading {
   revision: number;
   changedAt: string;
 }
@@ -88,16 +91,20 @@ export class RepWiseDatabase extends Dexie {
       );
 
     this.on("populate", async (tx) => {
-      await tx.table<Control>("control").add({
-        id: "local",
-        generation: crypto.randomUUID(),
-        revision: 0,
-        next: null,
-        openSessionId: null,
-        weeklyGoal: 3,
-        changedAt: new Date().toISOString(),
-      });
+      await tx.table<Control>("control").add(freshControl());
       await tx.table<Template>("templates").bulkAdd([...baseline]);
     });
   }
+}
+
+export function freshControl(): Control {
+  return {
+    id: "local",
+    generation: crypto.randomUUID(),
+    revision: 0,
+    next: null,
+    openSessionId: null,
+    weeklyGoal: 3,
+    changedAt: new Date().toISOString(),
+  };
 }

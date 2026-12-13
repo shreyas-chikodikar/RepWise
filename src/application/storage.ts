@@ -18,26 +18,48 @@ export function storageHelp(error: unknown) {
 
 export async function createBackup(store: Repository) {
   const { schemaVersion, records } = await store.snapshot();
-  return {
+  const payload = {
     format: "repwise-backup",
     formatVersion: 1,
     schemaVersion,
     exportId: crypto.randomUUID(),
     exportedAt: new Date().toISOString(),
-    counts: Object.fromEntries(Object.entries(records).map(([key, rows]) => [key, rows.length])),
+    counts: {
+      control: records.control.length,
+      templates: records.templates.length,
+      sessions: records.sessions.length,
+      measurements: records.measurements.length,
+    },
     records,
   };
+
+  return { ...payload, checksum: await digest(payload) };
+}
+
+export async function digest(value: unknown) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(value)),
+  );
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function downloadBackup(store: Repository) {
-  const backup = await createBackup(store);
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }),
+  const file = await createBackup(store);
+  download(
+    JSON.stringify(file, null, 2),
+    "application/json",
+    `RepWise-${file.exportedAt.replaceAll(":", "-")}.json`,
   );
+  return file;
+}
+
+export function download(content: string, type: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   try {
     const link = document.createElement("a");
     link.href = url;
-    link.download = `RepWise-${backup.exportedAt.replaceAll(":", "-")}.json`;
+    link.download = filename;
     link.click();
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);

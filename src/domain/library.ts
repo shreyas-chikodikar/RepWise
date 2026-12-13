@@ -27,7 +27,8 @@ export function available(e: Exercise, library = emptyLibrary) {
   return library.preferences[e.id]?.available ?? e.equipment !== "Barbell";
 }
 export function matches(e: Exercise, query: string) {
-  const text = [e.name, e.equipment, e.primary, ...e.secondary]
+  const aliases = e.equipment === "Dumbbells" ? "DB dumbbell" : "";
+  const text = [e.name, aliases, e.equipment, e.primary, ...e.secondary]
     .join(" ")
     .toLowerCase()
     .replaceAll("-", " ");

@@ -1,17 +1,14 @@
 import "./shell.css";
 import back from "@material-symbols/svg-400/rounded/arrow_back.svg";
-import forward from "@material-symbols/svg-400/rounded/arrow_forward.svg";
 import train from "@material-symbols/svg-400/rounded/fitness_center.svg";
 import history from "@material-symbols/svg-400/rounded/history.svg";
 import home from "@material-symbols/svg-400/rounded/home.svg";
-import layers from "@material-symbols/svg-400/rounded/layers.svg";
 import settings from "@material-symbols/svg-400/rounded/settings.svg";
 import insights from "@material-symbols/svg-400/rounded/show_chart.svg";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useSyncExternalStore } from "react";
 import { getStatus, subscribe } from "../offline/client";
 import mark from "../assets/mark.svg";
-import orbit from "../assets/orbit.svg";
 import { Icon, IconButton, iconAction } from "../shared/Actions";
 
 export const destinations = [
@@ -19,25 +16,21 @@ export const destinations = [
     path: "/",
     title: "Home",
     icon: home,
-    description: "",
   },
   {
     path: "/train",
     title: "Train",
     icon: train,
-    description: "Your routines and workout options will appear here.",
   },
   {
     path: "/history",
     title: "History",
     icon: history,
-    description: "Your completed workouts will appear here.",
   },
   {
     path: "/insights",
     title: "Insights",
     icon: insights,
-    description: "Your strength and training trends will appear here.",
   },
 ] as const;
 
@@ -61,7 +54,7 @@ function PrimaryNav() {
       <div className="mx-auto grid max-w-xl grid-cols-2 gap-1 @min-[17rem]:grid-cols-4 @min-[60rem]:flex @min-[60rem]:max-w-none @min-[60rem]:gap-2">
         {destinations.map(({ path, title, icon }) => (
           <NavLink
-            end
+            end={path !== "/insights"}
             key={path}
             to={path}
             className="@max-[17rem]:min-h-[48px] @max-[17rem]:flex-row @max-[17rem]:py-1 flex min-h-touch flex-col items-center justify-center gap-1 rounded-control py-2 text-label font-medium text-muted transition-colors hover:bg-raised hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-bold aria-[current=page]:text-aqua @min-[60rem]:flex-row @min-[60rem]:gap-2 @min-[60rem]:rounded-full @min-[60rem]:px-5 @min-[60rem]:text-body"
@@ -117,7 +110,7 @@ function OfflineNotice() {
   return (
     <div
       role="status"
-      className="mx-auto my-2 flex w-full max-w-[65rem] flex-wrap items-center justify-between gap-x-3 rounded-control bg-raised px-4 text-body"
+      className="mx-auto my-2 flex w-full max-w-[65rem] flex-wrap items-center justify-between gap-x-3 rounded-control bg-raised px-4 py-2 text-body"
     >
       <span>{status.update ? "Update available" : "Offline setup incomplete"}</span>
       <Link
@@ -133,7 +126,9 @@ function OfflineNotice() {
 
 export function Shell() {
   const { pathname } = useLocation();
-  const detail = /^\/(train\/(preview|edit|templates|library)|workout\/)/i.test(pathname);
+  const detail = /^\/(train\/(preview|edit|templates|library)|history\/[^/]|workout\/)/i.test(
+    pathname,
+  );
   return (
     <div className="@container grid h-dvh min-h-[336px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
       <a
@@ -152,44 +147,6 @@ export function Shell() {
         <OfflineNotice />
         <Outlet />
       </main>
-    </div>
-  );
-}
-
-type Screen = { title: string; description: string; icon: string; path: string };
-
-export function Placeholder({ item }: { item: Screen }) {
-  return (
-    <div className="placeholder-screen my-auto flex w-full min-w-0 flex-col items-center text-center">
-      <div
-        aria-hidden="true"
-        className="placeholder-art relative mb-3 grid w-full max-w-lg place-items-center"
-      >
-        <img src={orbit} alt="" className="w-full" />
-        <span className="absolute grid h-full w-full place-items-center text-aqua">
-          <Icon src={item.icon} size={80} />
-        </span>
-      </div>
-      <div className="flex min-w-0 flex-col items-center">
-        <h1 tabIndex={-1} className="rounded-lg text-screen sm:text-value">
-          {item.title}
-        </h1>
-        <p className="mt-3 max-w-[34ch] text-balance text-muted sm:text-base">{item.description}</p>
-        {import.meta.env.DEV && (
-          <Link
-            to="/dev/components"
-            className="mt-4 @min-[17rem]:mt-6 inline-flex min-h-touch max-w-full items-center justify-center gap-2 rounded-control bg-selected px-2 @min-[17rem]:px-4 py-2 font-semibold text-aqua transition-colors hover:bg-raised @min-[17rem]:rounded-full"
-          >
-            <span className="hidden @min-[17rem]:flex">
-              <Icon src={layers} size={20} />
-            </span>
-            Component preview
-            <span className="hidden @min-[17rem]:flex">
-              <Icon src={forward} size={19} />
-            </span>
-          </Link>
-        )}
-      </div>
     </div>
   );
 }

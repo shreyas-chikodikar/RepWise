@@ -1,10 +1,13 @@
 # RepWise
 
 RepWise is a local-first workout tracker built with React, Tailwind and Dexie.
-Step 11 adds a searchable exercise library, custom exercises, equipment
-setups and per-exercise performance history. Open **Train → Exercise library**.
-The full History and Insights tabs remain placeholders. Use test values until
-backup restore has been verified.
+Open **History** to browse, correct or repeat saved workouts. **History → Exercises**
+and **Train → Exercise library** open the exercise catalogue, equipment and personal
+records. Open **Insights** for calendar and rotation summaries, training effort,
+exercise progress and recovery. Log a morning weigh-in on Home or in
+**Insights → Body**. **Insights → AI review** prepares a manual ChatGPT exchange
+and shows the history of daily target decisions. Use a separate test profile for
+restore and reset drills. Keep a private JSON backup outside this browser.
 
 ## Run locally
 
@@ -48,7 +51,7 @@ production preview ports each have their own storage.
    database schema version, counts and a consistent snapshot of all four
    tables. Check `records.control[0].next` for the saved selection. No
    previews, cached app files or development examples are included.
-   Downloads are unencrypted. This step has no import or restore operation.
+   Downloads are unencrypted. See Step 15 below to verify a restore.
 5. When a release is available, review it in Settings. Close other RepWise
    tabs before using **Update and reload**. An open draft defers updates.
    Finish any temporary previews before reloading.
@@ -71,7 +74,8 @@ to resolve npm advisories. Recheck it when upgrading the build tools.
    choice. A second tab on the same origin will reflect committed changes.
 3. **Start workout** creates a saved draft of the selected plan. Return to
    Home or Train to resume it. Discard requires confirmation and leaves
-   attendance and the rotation alone. Weight entries are still previews.
+   attendance and the rotation alone. **Log** under **Body weight** saves
+   a dated reading on this device. **View body insights** opens its history.
 4. In development, select **Preview** beside the date to try **First use**,
    **Ready** or **In progress**. Sample choices and values stay in memory.
    Select **Preview** → **Back to local data** or reload to leave the example.
@@ -124,11 +128,13 @@ to resolve npm advisories. Recheck it when upgrading the build tools.
    on Complete set and Retry, then inspect the stored session for duplicates.
 
 **Previous workout** uses the latest working set matching workout slot,
-exercise, equipment ID, load convention, target range, unit and set number in a complete
-or partial session. New installations have no history.
+exercise, equipment ID, load convention, target range, prescribed RIR, unit
+and set number in a complete or partial session. New installations have no history.
 **Suggested** displays the preceding set on this exercise, the prior workout
-match or the plan minimum, in that order. Suggestions never fill actual inputs.
-No automatic progression runs.
+match or the plan minimum, in that order. When a set matches and the inputs
+are empty, **Use suggested values** copies the load and result into the draft.
+Choose actual RIR separately and confirm with **Complete set**. No automatic
+progression runs.
 
 ## Review Step 9 logging
 
@@ -198,7 +204,7 @@ on the draft's original local day. The weekly count measures workouts, while
 the strip marks days.
 
 Record changes compare working sets with previous complete or partial sessions
-in the same slot, exercise variant, unit, load convention and target range.
+in the same slot, exercise variant, unit, load convention, target range and prescribed RIR.
 First observations establish a baseline. Review shows improvements in heaviest
 load, reps or hold seconds at the same load, and load for the same result.
 Assisted work compares lower assistance at the same result. For two sides,
@@ -238,6 +244,259 @@ only other unspecified sets.
    workout. Movements outside the programme start with one set, 8–12 reps
    or 20–40 seconds, and 1–2 RIR. These are starting values for the session.
    The method is descriptive. Automated progression is a later step.
+
+## Review Step 12 Workout History
+
+1. Use a fresh profile and the production preview. Save a complete or partial
+   workout with the steps above. Wait for **Offline ready** in Settings, then
+   disconnect. Open **History**. The calendar marks days with saved workouts.
+   Select a marked date to narrow the list. On compact screens the date buttons
+   appear below the calendar. **Filters** combines inclusive dates, workout
+   and exercise. Exercise choices come from actual logged sets, including
+   warm-ups and swaps. **Clear filters** restores the full list, newest first.
+2. Open a workout from the list or **View workout** on Home. Check the note,
+   check-in, working sets, warm-ups, extras, skipped and unlogged work.
+   For comparable working sets, check the previous date, result and difference.
+   The first observation is a baseline. Later workouts cannot affect earlier
+   comparisons.
+3. Use the pencil beside a saved set to correct kg, load type, equipment,
+   reps or hold seconds, sides and RIR. Confirm with **Save correction**.
+   **Edit note** saves separately. Cancelling leaves the original intact.
+   A failed save keeps the form available for retry. A conflicting edit in
+   another tab requires reopening the latest version. The workout date,
+   original set times, completion status, attendance and rotation stay fixed.
+4. Check **History → Exercises** for the revised entry and personal records.
+   Start **Repeat workout**. Confirm zero completed sets and a fresh check-in,
+   then reload offline. The draft keeps the saved snapshot, exercise order,
+   extras and working-set variations, including named machines. Skipped work
+   is available again. Results, warm-ups and notes stay with the original.
+   An existing open workout offers Resume and prevents a second draft.
+5. During logging, check **Previous workout** against the corrected values.
+   Compare again in review. Finishing a repeat counts once. An unscheduled
+   repeat keeps the selected slot by default. A completed repeat of the
+   scheduled slot advances normally. Partial and custom workouts keep the
+   selection unless overridden. Home shows the latest note and, where
+   available, the first matched rep comparison at unchanged load or assistance.
+
+## Review Step 13 Training Insights
+
+1. Open **Insights** in a fresh test profile. A new store has no sample
+   sessions. Save a test workout, wait for **Offline ready** in Settings,
+   disconnect and reopen `/insights`. The page only reads local history.
+2. In **Calendar**, choose this week or the last 4, 8 or 12 calendar weeks.
+   Weeks start on Monday and include the current week through today. Open
+   **Weekly attendance** for totals and links to the saved workouts.
+   Complete, partial, custom and repeated workouts count once on the original
+   local day. Two workouts on one day count as two sessions and one training day.
+3. Switch to **Rotation**. The first completed template starts the first
+   rotation at the performed slot. Each next matching completed slot follows
+   the rolling programme order. Four slots make a full rotation. A partial,
+   custom or out-of-sequence workout contributes to Calendar only. Rotation
+   totals show just the completed slots, including for a rotation in progress.
+   This reconstruction never changes the next-workout selection.
+4. Under **Sets by muscle**, switch between **Direct** and **Indirect**.
+   Bars show actual totals in the selected period, scaled to the largest count.
+   Each logged working set adds one to the primary muscle and one to each
+   secondary muscle. Keep these counts separate. Extras count, both sides
+   count once, and warm-ups, unfinished work and skipped sets add nothing.
+   For multiple weeks, open **Weekly sets** and choose a muscle to see each
+   week's counts. A full unchanged baseline rotation has 71 working sets,
+   including eight direct chest and eight direct core sets.
+5. **Effort** averages exact reported RIR (0–4) and displays the sample
+   count. The lower bound 5+, Unsure and missing answers are listed separately.
+   **Recovery** reports poor sleep, low energy and high soreness using the
+   number of answers to each question. Skipped questions stay unknown.
+6. Open a movement under **Exercise progress** to see its latest results,
+   previous matching set, progression explanation, personal records and dated
+   evidence. Comparisons use the same keys as History. Earlier workouts
+   can supply context outside the period. Records stop at the selected
+   result. Lines show up to eight matching observations of the same set
+   at unchanged load. For two sides the lower result is used.
+7. For an Upper A machine chest press at 2 RIR, compare 8/7/6 with 8/8/8.
+   Only a full exercise row at the top of the range with enough reported
+   RIR can suggest an increase. A known machine increment enables a specific
+   next setting. Changes above 5% are flagged for review. Assistance decreases,
+   holds prioritise seconds and control, and manual methods stay manual.
+   Unknown effort, mixed setups or incomplete planned sets prevent an
+   increase. Editing a saved set in History refreshes the analysis.
+8. Recovery checks use consecutive complete exercise rows on distinct days
+   with the same prescription, load and exact RIR for each planned set.
+   A single drop is inconclusive. Two consecutive decreases in total reps
+   or seconds prompt review. Repeated misses of the minimum on the same
+   set are flagged. At least three equal totals spanning four weeks can
+   flag a possible plateau. These are review prompts. No automatic deload,
+   progression, volume cap or programme edit occurs.
+
+## Review Step 14 Body tracking
+
+1. In a fresh test profile, open **Insights → Body**. The chart and history
+   start empty. Wait for **Offline ready** in Settings on the production
+   build, go offline and log a morning weight from Home. Enter a local date,
+   a positive weight in kg and an optional note. A decimal point or comma
+   works with up to three decimal places. Future dates are blocked.
+2. Save a second reading 37 days apart from the first. For example, in an
+   isolated profile use 71.1 kg 37 days ago and 71.8 kg today. Reload and
+   verify **+0.7 kg over 37 days**, both dates and **Insufficient weekly
+   coverage**. The difference always uses the two most recent readings.
+3. Switch between **7 days**, **30 days** and **90 days**. Each chart ends
+   today and includes its first day. Each dot represents a measurement.
+   Unlogged dates stay empty. Chart range controls only the plot. History
+   shows all dates, newest first.
+4. **Weekly averages** compares the last seven local days with the seven
+   before them. Each average requires three distinct dates in its own
+   window. The change requires both averages. **Monthly change** uses the
+   first and last observations in the last 30 days and shows their actual
+   dates and elapsed days. No rate is extrapolated.
+5. Choose a recorded day in **Log weight**. The form opens the existing
+   weight and note for correction. Use the pencil in **Weigh-in history**
+   to move a reading to an unused date. Check that occupied dates are
+   protected, Home and Insights refresh, and the reading survives reload.
+   A stale editor must be closed and reopened. A failed storage write
+   leaves the form available for retry.
+
+## Review Step 15 Settings and data protection
+
+Use a disposable browser profile for these checks. Work offline once
+**Offline ready** appears. Never practise a reset against personal records.
+
+1. Open **Settings → Edit preferences**. Set the weekly goal (1–7), starting
+   view, optional check-in and in-app backup reminder. The goal feeds Home
+   and Training Insights. New workouts and repeats use the chosen defaults.
+   Existing drafts keep their own view and answers. Weights remain in kg.
+   Change the next workout on Home.
+2. **Manage equipment** opens the exercise library. Choose an exercise to
+   change availability, create a named setup or adjust its known increment.
+   Saved setups link directly to their exercise from Settings.
+3. **Export JSON** downloads every table in one snapshot, including drafts,
+   template revisions, equipment IDs, historical names, preferences, workout
+   logs, notes, weigh-ins, review requests, advice and target decisions. Verify that the file is saved, then use
+   **Confirm I saved the file** to record the date. The default reminder
+   interval is seven local calendar days. Choose 30 days or Off in preferences.
+   Reminders appear inside the app. No notification permission is needed.
+4. In a separate profile choose **Restore JSON**. Compare the file and local
+   counts, next workout, goal and nutrient ranges. Check **Changes after
+   restore** for additions, changes and removals even when totals match.
+   Equipment changes are grouped by exercise. Cancel keeps every local record.
+   Type `RESTORE`
+   and select **Replace local data** to replace the complete dataset. There
+   is no merge. An incoming open workout can be resumed after reload. Finish
+   or discard an existing local workout before replacing or resetting.
+5. Check that a damaged file fails validation. After opening a valid preview,
+   change local records in a second tab. Confirming the old preview must
+   leave those records untouched. Reopen the file to see current counts.
+6. **Export sets CSV** includes saved complete and partial sessions, set order,
+   warm-ups, extras, exercise and machine identities, load conventions,
+   assistance, per-side amounts, units and RIR. **Export weight CSV** includes
+   dated kg and notes. These unencrypted files are for analysis only and
+   exclude drafts. Keep them private. Spreadsheet formula prefixes in text
+   are escaped. CSV cannot be restored.
+7. **Reset local data** lists the affected records. Type `RESET` and choose
+   **Erase local data** to return to a clean programme. This removes personal
+   records and preferences, preserves the offline app and leaves downloaded
+   files alone. Only a separate backup can recover cleared data.
+
+### Backup compatibility and failure handling
+
+- Format 1 JSON uses schema 3. New downloads carry a SHA-256 checksum of
+  the JSON payload before the checksum field is added. It detects accidental
+  edits and cannot authenticate the source. Only restore trusted files.
+  Older files without a checksum are labelled in preview. Schema 2 template
+  drafts use the same conversion as the database upgrade. Unsupported
+  versions and unrecognised fields are rejected.
+- `src/data/backupShape.ts` checks the JSON structure. `src/data/backup.ts`
+  verifies counts, identities, template references, exercise choices, units,
+  machine links, measurements and draft ownership. The file is checked again
+  on confirmation. No imported code runs.
+- `src/data/repository.ts` verifies the preview's generation and revision
+  inside one IndexedDB transaction covering all four tables. Validation
+  failure, conflicting edits, quota errors and interrupted transactions
+  leave existing records intact. Restore and reset issue a new generation
+  so earlier tabs cannot apply stale writes.
+
+## Review Step 16 Manual ChatGPT review and target history
+
+1. Open **Insights → AI review**. The daily ranges start at the programme
+   handover values (2,350–2,450 kcal, 110–120 g protein, 55–70 g fat).
+   They describe goals. No food intake or example weigh-ins are generated.
+   **Insights → Body** shows the same current targets.
+2. Choose weekly training, two-week lean bulk, exercise plateau or full
+   programme. These default to 7, 14, 28 or 42 days respectively. The
+   inclusive local dates are editable. Pick an exercise for a plateau check.
+   The export keeps other movements in the period for training context.
+   Report adherence and optionally enter personal context. This text is
+   saved locally with the review and included in the export.
+3. **Preview export** creates one local export ID. Expand **Prompt and
+   reply format** and **Full review data** to inspect the exact contents.
+   Check exercise and machine names, health information and previous
+   recommendations before sharing. The export includes current templates,
+   original session prescriptions, substitutions, skips, warm-ups, extras,
+   assistance, units, sides, RIR, recovery, weekly weight counts and averages,
+   current goals and earlier target decisions. It excludes draft sessions and
+   workout, equipment and weigh-in notes. Unknown quantities remain unknown.
+4. **Copy prompt and data** prepares a single paste. For a longer history,
+   **Copy prompt** and **Download review JSON** work separately. A selectable
+   text fallback appears if clipboard access fails. The app makes no AI
+   request. Manually paste into ChatGPT only if you wish to share the data.
+   Generating and reviewing files works offline. The separate ChatGPT
+   exchange requires access to ChatGPT. The review file cannot restore data.
+5. Return to the same browser profile and origin. Reloading preserves the
+   current export. Paste only the reply JSON and choose **Validate reply**.
+   A new preview, a committed local edit or a restored dataset invalidates
+   the old export. After a change, prepare a new export and request a fresh
+   reply. Validation also runs in the save transaction.
+6. Check the cited snapshots and the original vs suggested ranges.
+   Validation verifies references and structure, not the truth of claims.
+   The prompt asks to retain targets if adherence is uncertain or the
+   most recent two weekly windows lack three weigh-ins each. A conflicting
+   change is flagged. The user decides whether to accept it.
+7. **Save advice only** records the response, cited evidence and suggested
+   follow-up without changing daily targets. Under **Review and target
+   history**, check any changes to accept. **Review selected changes** opens
+   the final ranges. **Keep current targets** declines all proposed changes.
+   Confirm to save the decision with today's local date. Cancellation and
+   failed writes leave current ranges intact. Starting a new export closes
+   the preceding decision. Earlier advice and decisions remain readable.
+   Any workout programme change requires a separate edit under Train.
+
+### Reply contract and persistence
+
+- The generated prompt ends with a JSON example for the open preview.
+  Echo `formatVersion` (1), `exportId`, `startDate` and `endDate` exactly.
+  Provide `calories`, `protein` and `fat` as positive whole-number `min` and
+  `max` pairs. Use `maintain` or `change` for `recommendation` according to
+  whether any pair differs. Include `reason`, `trainingAdvice`, a nonempty
+  `evidence` array of unique exported IDs, and `nextReviewDays` (1–365).
+  Extra fields and missing fields are rejected. The suggested review date
+  is counted from the local day the advice was saved.
+- Evidence IDs include `coverage`, `M1` for the most recent weight window,
+  `W1` for the first saved workout in the period and `W1-S1` for its first
+  logged set. Only IDs present in the preview are valid.
+- `src/domain/reviewExport.ts` builds the manual payload and handles review
+  actions. `src/domain/coaching.ts` checks replies and derives current
+  targets from decisions. The optional `control.coaching` field in schema 3
+  stores the open request, saved advice and dated decisions. Full JSON
+  backups retain them. Restore verifies the chain of previous targets and
+  issues a fresh generation, expiring any outstanding preview.
+
+## Step 17 release review
+
+See the [release review](RELEASE_REVIEW.md) for the browser matrix, exact
+commands, PRD T01–T09 evidence and physical phone checklist.
+Test in disposable profiles with synthetic data. Keep the same origin and
+profile for each offline restart. Use a separate empty profile for restore.
+
+Open **Progress by exercise** in workout review or saved detail to see the
+same guidance as Insights. Complete, comparable rep prescriptions on separate
+dates show totals and tied best sets. Manual review exports use the same
+rules over the selected dates. A workout outside that range can inform
+Insights but its data stays outside the export.
+
+If a screen cannot load after a cached file goes missing, return Home to
+resume a saved draft or reconnect and choose **Retry loading**. RepWise
+checks the offline files before reloading the screen. If the entire app
+cannot open, reconnect and reopen the same URL. Avoid clearing site data.
+Offline files and IndexedDB records share the browser's storage for this
+origin. Only a separate JSON backup can recover records after site data loss.
 
 ## Local data
 
@@ -280,6 +539,23 @@ only other unspecified sets.
   together. Repeating the same save returns that result without changing
   anything again. Draft and final review fields are optional in schema 3.
   The existing JSON export includes saved workout notes. Keep it private.
+- History corrections update a saved session and the control revision in
+  one transaction. Repeats create a separate draft with optional
+  `repeatedFrom` and per-set equipment, exercise and load defaults.
+  Schema 3 and JSON export cover these fields without migration.
+  `src/domain/review.ts` shares matching and ordering across History,
+  review, logging, exercise profiles and Home. Chronology uses the original
+  local day and finish timestamp. Correction time never promotes a workout.
+- `src/domain/training.ts` calculates periods, volume, effort and check-ins.
+  `src/domain/progression.ts` groups matching exposures using the shared review
+  logic. Training Insights observes the existing history query. It needs no
+  new tables, persisted analytics or external services.
+- `src/domain/body.ts` handles local calendar ranges, kg validation and
+  observed changes. The shared `src/features/body/WeighIn.tsx` editor pins
+  the opened revision. A correction, including a date move, updates the
+  measurement and control revision atomically. The existing schema 3
+  measurements table uses the local date as its primary key. Optional
+  notes are included in JSON export. No example readings are installed.
 - `src/application/home.ts` projects a consistent snapshot for Home.
   `src/features/home/HomeRoute.tsx` observes changes, rechecks on window
   focus and offers a retry if storage is unavailable. Failed saves retain
@@ -301,9 +577,12 @@ See [artwork notes](src/assets/ARTWORK.md) for the workout illustrations.
 | `/train/edit/:id` | Edit and review a template revision |
 | `/workout/:id` | Active workout and saved draft |
 | `/workout/:id/review` | Reversible review and final save |
-| `/history` | History |
-| `/insights` | Insights |
-| `/settings` | Offline readiness, pending updates and JSON export |
+| `/history` | Calendar, filters, workout list and exercise library link |
+| `/history/:id` | Saved sets, changes, corrections and Repeat workout |
+| `/insights` | Training calendar, rotations, muscle sets, effort, progress and recovery |
+| `/insights/body` | Weigh-ins, date corrections, ranges, weekly averages and monthly change |
+| `/insights/review` | Manual ChatGPT export, reply validation, advice and target decisions |
+| `/settings` | Preferences, equipment, offline status, updates, JSON backup and restore, CSV and reset |
 | `/dev/components` | Development gallery with inputs, selection, sheets, dialogs and feedback |
 | `/dev/styles` | Development gallery with theme tokens, typography and sizing |
 

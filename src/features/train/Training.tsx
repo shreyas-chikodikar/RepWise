@@ -155,9 +155,11 @@ export function Training({ screen }: { screen: Screen }) {
   const back =
     screen === "edit"
       ? "/train/templates"
-      : screen === "draft" && state?.from === "/"
-        ? "/"
-        : "/train";
+      : screen === "draft" && state?.from === "/history"
+        ? "/history"
+        : screen === "draft" && state?.from === "/"
+          ? "/"
+          : "/train";
   const title =
     screen === "list"
       ? "Train"
@@ -176,9 +178,11 @@ export function Training({ screen }: { screen: Screen }) {
             aria-label={
               back === "/"
                 ? "Back to Home"
-                : back === "/train"
-                  ? "Back to Train"
-                  : "Back to templates"
+                : back === "/history"
+                  ? "Back to History"
+                  : back === "/train"
+                    ? "Back to Train"
+                    : "Back to templates"
             }
             className={iconAction}
           >
