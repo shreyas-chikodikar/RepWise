@@ -65,6 +65,9 @@ export const unitNames = {
   seconds: "Seconds",
   "seconds-per-side": "Seconds per side",
 };
+export function timed(unit: Choice["unit"]) {
+  return unit === "seconds" || unit === "seconds-per-side";
+}
 export function sided(unit: Choice["unit"]) {
   return unit === "reps-per-leg" || unit === "seconds-per-side";
 }
@@ -79,11 +82,14 @@ function whole(value: string) {
 }
 export function validateEntry(entry: Entry, unit: Choice["unit"], warmup = false) {
   const errors: Partial<Record<keyof Entry, string>> = {};
+  const hold = timed(unit);
   const kg = (entry.assisted ? (entry.assistance ?? "") : entry.weight).trim().replace(",", ".");
+  const unloaded = hold && !entry.assisted && !kg;
   if (
-    !/^(?:\d+|\d*\.\d+)$/.test(kg) ||
-    Number(kg) > Number.MAX_SAFE_INTEGER ||
-    (entry.assisted && !Number(kg))
+    !unloaded &&
+    (!/^(?:\d+|\d*\.\d+)$/.test(kg) ||
+      Number(kg) > Number.MAX_SAFE_INTEGER ||
+      (entry.assisted && !Number(kg)))
   )
     errors[entry.assisted ? "assistance" : "weight"] = entry.assisted
       ? "Enter assistance above 0 kg."
@@ -92,7 +98,7 @@ export function validateEntry(entry: Entry, unit: Choice["unit"], warmup = false
     errors.amount = `Enter ${unitNames[unit].toLowerCase()} as a whole number above 0.`;
   if (sided(unit) && !whole(entry.right ?? ""))
     errors.right = "Enter a whole number above 0 for the right side.";
-  if ((!entry.rir && !warmup) || (entry.rir && !rirOptions.includes(entry.rir)))
+  if ((!entry.rir && !warmup && !hold) || (entry.rir && !rirOptions.includes(entry.rir)))
     errors.rir = "Choose RIR or Unsure.";
   return errors;
 }
@@ -188,7 +194,8 @@ export function recordEntry(
     ...(warmup && { warmup }),
     ...(extra && { extra }),
     ...(entry.machine && { machine: entry.machine }),
-    kg: entry.assisted ? 0 : Number(entry.weight.replace(",", ".")),
+    // A blank timed-hold load means no added weight, like an explicit 0 kg.
+    kg: entry.assisted ? 0 : Number(entry.weight.replace(",", ".") || "0"),
     load: loadType(entry, exerciseId),
     ...(entry.assisted && { assistanceKg: Number(entry.assistance?.replace(",", ".")) }),
     ...(sided(unit) && { right: Number(entry.right) }),

@@ -167,28 +167,47 @@ export function Recovery({
   );
   const flags = trends.filter((t) => t.pattern && t.pattern.kind !== "dip");
   const labels = [
-    ["Poor sleep", checks.sleep],
-    ["Low energy", checks.energy],
-    ["High soreness", checks.soreness],
+    ["Sleep", checks.sleep],
+    ["Energy", checks.energy],
+    ["Soreness", checks.soreness],
   ] as const;
   return (
     <Card className="grid grid-cols-1 gap-3">
       <h2 className="text-title">Recovery</h2>
       <p className="text-label text-muted">
-        Check-ins across {sessions.length} {sessions.length === 1 ? "workout" : "workouts"}. Skipped
-        answers stay unknown.
+        {sessions.length === 1
+          ? "Check-in for this workout"
+          : `Check-ins across ${sessions.length} workouts`}
       </p>
-      <dl className="grid gap-2">
-        {labels.map(([label, row]) => (
-          <div key={label} className="flex flex-wrap justify-between gap-x-3">
-            <dt>{label}</dt>
-            <dd className="font-semibold tabular-nums">
-              {row.answered
-                ? `${row.flags} of ${row.answered} ${row.answered === 1 ? "answer" : "answers"}`
-                : "No answers"}
-            </dd>
-          </div>
-        ))}
+      <dl className="grid gap-3">
+        {labels.map(([label, row]) => {
+          const responses = Object.entries(row).filter(([, count]) => count > 0);
+          const answered = responses.reduce((sum, [, count]) => sum + count, 0);
+          return (
+            <div
+              key={label}
+              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+            >
+              <dt>{label}</dt>
+              <dd className="min-w-0 text-end">
+                {answered ? (
+                  <span className="font-semibold text-aqua">
+                    {responses
+                      .map(([value, count]) => (answered === 1 ? value : `${value} × ${count}`))
+                      .join(" · ")}
+                  </span>
+                ) : (
+                  <span className="text-muted">No answers</span>
+                )}
+                {sessions.length > 1 && answered > 0 && (
+                  <span className="block text-label text-muted">
+                    Answered in {answered} of {sessions.length} workouts
+                  </span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
       {sore.length > 0 && <p>Reported soreness · {sore.join(", ")}</p>}
       {declining.size > 1 && (

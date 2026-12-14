@@ -10,7 +10,10 @@ const saved = (page: Page) =>
   expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
 const option = (page: Page, group: string, name: string) =>
   page
-    .getByRole("group", { name: group, exact: true })
+    .getByRole("group", {
+      name: group === "Reps in reserve (RIR)" ? /^Reps in reserve \(RIR\)/ : group,
+      exact: true,
+    })
     .locator("label")
     .filter({ hasText: new RegExp(`^${name}$`) });
 
@@ -892,8 +895,11 @@ test("Insights uses real working sets, records and trends and refreshes after a 
   const original = await sessions(page);
   await page.goto(`${origin}/insights`);
   await expect(page.getByText("4 of 5 working sets with exact RIR")).toBeVisible();
-  await expect(page.getByText("1 of 1 answer")).toBeVisible();
-  await expect(page.getByText("0 of 1 answer")).toBeVisible();
+  const recovery = page.getByRole("heading", { name: "Recovery", exact: true }).locator("..");
+  await expect(recovery.getByText("Poor", { exact: true })).toBeVisible();
+  await expect(recovery.getByText("High", { exact: true })).toBeVisible();
+  await expect(recovery.getByText("Answered in 1 of 2 workouts")).toHaveCount(2);
+  await expect(recovery.getByText("No answers")).toHaveCount(1);
   await expect(page.getByText("Set 1 · +2 reps")).toBeVisible();
   await expect(page.getByRole("img", { name: /oldest first · 9, 11/ })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Chest" }).first()).toContainText(
@@ -986,4 +992,61 @@ test("T01 and T03 · Monday keeps the missed slot and a suggestion needs explici
   await button(page, "Save partial workout").tap();
   await expect(button(page, "Lower B, change next workout")).toBeVisible();
   expect((await sessions(page))[0]?.completedWorkingSets).toBe(2);
+});
+
+test("a time-only plank and positive check-in survive an offline finish and reload", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 360, height: 792 });
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByText("Offline ready")).toBeVisible();
+  await context.setOffline(true);
+  await page.goto(`${origin}/train/preview/upper-b`);
+  await button(page, "Start workout").tap();
+  await option(page, "Sleep", "Good").tap();
+  await option(page, "Energy", "Okay").tap();
+  await option(page, "Soreness", "None").tap();
+  await button(page, "Continue").tap();
+  await button(page, "Go to Side plank").tap();
+  await expect(page.getByLabel("Weight (kg) · optional")).toHaveValue("");
+  await expect(page.getByRole("group", { name: "Reps in reserve (RIR) · optional" })).toBeVisible();
+  await page.getByLabel("Seconds · left").fill("35");
+  await button(page, "Complete set").tap();
+  await expect(page.getByLabel("Seconds · right")).toBeFocused();
+  await page.getByLabel("Seconds · right").fill("30");
+  await saved(page);
+  await page
+    .getByRole("heading", { name: "Side plank", exact: true })
+    .first()
+    .evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await screenshot(page, "hold-optional", false);
+  await button(page, "Complete set").tap();
+  await expect(page.getByText("Set 2 of 2")).toBeVisible();
+  await button(page, "Review workout").tap();
+  await button(page, "Save partial workout").tap();
+  await page.getByRole("link", { name: "View workout" }).tap();
+  await expect(
+    page.getByText(/Check-in · Sleep · Good · Energy · Okay · Soreness · None/),
+  ).toBeVisible();
+  await page.goto(`${origin}/insights`);
+  await page.reload();
+  const heading = page.getByRole("heading", { name: "Recovery", exact: true });
+  const recovery = heading.locator("..");
+  for (const [label, value] of [
+    ["Sleep", "Good"],
+    ["Energy", "Okay"],
+    ["Soreness", "None"],
+  ] as const) {
+    await expect(recovery.getByText(label, { exact: true }).locator("..").locator("dd")).toHaveText(
+      value,
+    );
+  }
+  await expect(recovery.getByText("No answers")).toHaveCount(0);
+  await heading.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await screenshot(page, "recovery-answers", false);
+  await checkAccessibility(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html {font-size:200%}" });
+  await narrow(page);
 });

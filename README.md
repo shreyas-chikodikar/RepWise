@@ -115,7 +115,9 @@ to resolve npm advisories. Recheck it when upgrading the build tools.
    Confirm **Set 1 saved**, 1 of 20 completed and Set 2 ready. A value of
    0 kg represents no added load. Decimal commas and points are supported.
    Reps must be positive whole numbers. Actual RIR can be 0, 1, 2, 3, 4, 5+
-   or Unsure.
+   or Unsure. For timed holds, enter seconds instead of reps. Enter both
+   sides when prompted. Weight and RIR are optional for holds. Blank weight
+   means no added load. If you select assistance, enter the assistance in kg.
 4. Enter part of the next weight, such as `17,`. Wait for **Saved on this
    device**, close the tab and reopen the same address offline. Resume from
    Home. Verify the same workout URL, saved set, check-in, progress and
@@ -304,8 +306,9 @@ only other unspecified sets.
    including eight direct chest and eight direct core sets.
 5. **Effort** averages exact reported RIR (0–4) and displays the sample
    count. The lower bound 5+, Unsure and missing answers are listed separately.
-   **Recovery** reports poor sleep, low energy and high soreness using the
-   number of answers to each question. Skipped questions stay unknown.
+   **Recovery** shows the saved answers for sleep, energy and soreness.
+   Across multiple workouts it shows the count for each response and how
+   many workouts included an answer. Skipped questions stay unknown.
 6. Open a movement under **Exercise progress** to see its latest results,
    previous matching set, progression explanation, personal records and dated
    evidence. Comparisons use the same keys as History. Earlier workouts

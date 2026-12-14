@@ -365,3 +365,32 @@ test("invalid plan changes and stale commands leave the session unchanged", asyn
   ).rejects.toBeInstanceOf(StaleData);
   expect(projectHome(await store.readHome()).workouts["Upper B"].sets).toBe(21);
 });
+
+test("timed holds need seconds but allow no added load and no reported RIR", async () => {
+  const hold = { weight: "", amount: "32" };
+  expect(validateEntry(hold, "seconds")).toEqual({});
+  expect(validateEntry({ ...hold, weight: "2,5" }, "seconds")).toEqual({});
+  expect(validateEntry({ ...hold, weight: "-2" }, "seconds")).toHaveProperty("weight");
+  expect(validateEntry({ ...hold, amount: "" }, "seconds")).toHaveProperty("amount");
+  expect(validateEntry({ ...hold, assisted: true }, "seconds")).toHaveProperty("assistance");
+  expect(validateEntry(hold, "seconds-per-side")).toHaveProperty("right");
+  expect(validateEntry(hold, "reps")).toMatchObject({
+    weight: expect.any(String),
+    rir: expect.any(String),
+  });
+  await write("skip");
+  await write({ type: "jump", rowId: "ub-core" });
+  await write({ type: "entry", value: { ...hold, right: "30" } });
+  const { session, version } = await write("complete");
+  const saved = await store.finish(version, session);
+  expect(saved.log?.sets[0]).toMatchObject({ kg: 0, amount: 32, right: 30 });
+  expect(saved.log?.sets[0]?.rir).toBeUndefined();
+  const corrected = await store.correct((await store.readHistory()).state, saved, {
+    index: 0,
+    entry: { ...hold, right: "28", weight: "2,5" },
+  });
+  expect(corrected.log?.sets[0]).toMatchObject({ kg: 2.5, right: 28 });
+  const { parseBackup } = await import("./backup");
+  const backup = await parseBackup(JSON.stringify(await createBackup(store)));
+  expect(backup.records.sessions[0]?.log?.sets[0]?.rir).toBeUndefined();
+});

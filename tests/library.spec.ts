@@ -104,7 +104,7 @@ test("custom timed exercise can be created and logged offline with an unknown in
   await expect(page.getByText("1 of 117 exercises")).toBeVisible();
   await link(page, "Back to Train").click();
   await picker(page, "Wall hold");
-  await expect(page.getByText(/Use 0 kg for bodyweight/)).toBeVisible();
+  await expect(page.getByText("Leave weight blank for no added load.")).toBeVisible();
   await expect(page.getByText(/Suggested ·/)).not.toContainText("kg");
   await page.getByLabel("Weight (kg)").fill("0");
   await page.getByLabel("Seconds", { exact: true }).fill("32");

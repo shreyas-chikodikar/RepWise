@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => ({
       filename: "sw.ts",
       injectRegister: false,
       registerType: "prompt",
+      // Protected previews need the same session cookie on the first manifest request.
+      useCredentials: true,
       includeManifestIcons: false,
       manifest: {
         id: "/",

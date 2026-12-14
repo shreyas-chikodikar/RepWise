@@ -49,9 +49,9 @@ export function trainingTotals(sessions: readonly SessionData[], profiles: Map<s
   const volume = new Map(muscles.map((muscle) => [muscle, { muscle, direct: 0, indirect: 0 }]));
   const sore = new Set<Muscle>();
   const checks = {
-    sleep: { answered: 0, flags: 0 },
-    energy: { answered: 0, flags: 0 },
-    soreness: { answered: 0, flags: 0 },
+    sleep: { Good: 0, Okay: 0, Poor: 0 },
+    energy: { High: 0, Okay: 0, Low: 0 },
+    soreness: { None: 0, Mild: 0, High: 0 },
   };
   let sets = 0,
     unmapped = 0,
@@ -65,13 +65,9 @@ export function trainingTotals(sessions: readonly SessionData[], profiles: Map<s
     if (session.status === "partial") partial++;
     const answers = session.log?.phase === "answered" ? session.log.checkIn : undefined;
     if (answers) {
-      for (const field of ["sleep", "energy", "soreness"] as const) {
-        const answer = answers[field];
-        if (!answer) continue;
-        checks[field].answered++;
-        if (answer === { sleep: "Poor", energy: "Low", soreness: "High" }[field])
-          checks[field].flags++;
-      }
+      if (answers.sleep) checks.sleep[answers.sleep]++;
+      if (answers.energy) checks.energy[answers.energy]++;
+      if (answers.soreness) checks.soreness[answers.soreness]++;
       if (answers.soreness === "Mild" || answers.soreness === "High")
         for (const muscle of answers.muscles) sore.add(muscle);
     }

@@ -12,6 +12,7 @@ import {
   loadType,
   rirOptions,
   sided,
+  timed,
   unitNames,
   validateEntry,
 } from "../../domain/log";
@@ -20,6 +21,11 @@ import type { Position } from "../../domain/workout";
 import { effort, prescription } from "../../domain/plan";
 import { Button, Card, Icon } from "../../shared/Actions";
 import { Field } from "../../shared/Fields";
+
+function equipmentFor(id: string, library?: Library) {
+  return (exercises.find((e) => e.id === id) ?? library?.custom.find((e) => e.id === id))
+    ?.equipment;
+}
 
 function performance(set: LoggedSet) {
   const load =
@@ -138,10 +144,8 @@ export function SetEntry({
 }: Props) {
   const { row, exercise, index, number, warmup, target } = current;
   const prefs = library?.preferences[exercise.exerciseId];
-  const profile =
-    exercises.find((e) => e.id === exercise.exerciseId) ??
-    library?.custom.find((e) => e.id === exercise.exerciseId);
-  const dumbbell = profile?.equipment === "Dumbbells";
+  const equipment = equipmentFor(exercise.exerciseId, library);
+  const dumbbell = equipment === "Dumbbells";
   const last = current.records.filter((s) => s.exerciseId === exercise.exerciseId).at(-1);
   const defaultId = current.preset
     ? current.preset.machine?.id
@@ -249,19 +253,24 @@ export function SetForm({
   const [attempted, setAttempted] = useState(false);
   const groupId = useId();
   const prefs = library?.preferences[exercise.exerciseId];
-  const profile =
-    exercises.find((e) => e.id === exercise.exerciseId) ??
-    library?.custom.find((e) => e.id === exercise.exerciseId);
-  const dumbbell = profile?.equipment === "Dumbbells";
+  const equipment = equipmentFor(exercise.exerciseId, library);
+  const dumbbell = equipment === "Dumbbells";
   const bodyweight =
-    !entry.assisted && (profile?.equipment === "Bodyweight" || exercise.exerciseId === "ab-wheel");
+    !entry.assisted && (equipment === "Bodyweight" || exercise.exerciseId === "ab-wheel");
 
   const setup = prefs?.setups?.find((s) => s.id === entry.machine?.id);
   const errors = attempted ? validateEntry(entry, exercise.unit, warmup) : {};
   const increment = setup?.increment;
   const type = loadType(entry, exercise.exerciseId);
   const both = sided(exercise.unit);
-  const unit = exercise.unit.startsWith("seconds") ? "Seconds" : "Reps";
+  const hold = timed(exercise.unit);
+  const unit = hold ? "Seconds" : "Reps";
+  const weightLabel =
+    dumbbell && type === "per hand"
+      ? "Weight (kg per DB)"
+      : entry.perHand
+        ? "Weight (kg per hand)"
+        : "Weight (kg)";
   const loadField = entry.assisted ? "assistance" : "weight";
   return (
     <form
@@ -338,13 +347,7 @@ export function SetForm({
         <div className="set-values grid items-start gap-3">
           <Field
             label={
-              entry.assisted
-                ? "Assistance (kg)"
-                : dumbbell && type === "per hand"
-                  ? "Weight (kg per DB)"
-                  : entry.perHand
-                    ? "Weight (kg per hand)"
-                    : "Weight (kg)"
+              entry.assisted ? "Assistance (kg)" : hold ? `${weightLabel} · optional` : weightLabel
             }
             name={loadField}
             inputMode="decimal"
@@ -393,16 +396,16 @@ export function SetForm({
             })}
           </div>
         )}
-        {(both || unit === "Seconds" || bodyweight) && (
+        {(both || (hold && !entry.assisted) || bodyweight) && (
           <p className="text-label text-muted">
             {both && "Both sides count as one set. "}
-            {unit === "Seconds" && "Enter hold times manually. "}
-            {bodyweight && "Use 0 kg for bodyweight."}
+            {hold && !entry.assisted && "Leave weight blank for no added load."}
+            {!hold && bodyweight && "Use 0 kg for bodyweight."}
           </p>
         )}
         <fieldset className="min-w-0">
           <legend className="mb-2 font-medium">
-            Reps in reserve (RIR){warmup ? " · optional" : ""}
+            Reps in reserve (RIR){warmup || hold ? " · optional" : ""}
           </legend>
           <div className="rir-options grid gap-2">
             {rirOptions.map((value) => (

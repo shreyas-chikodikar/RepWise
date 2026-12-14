@@ -31,6 +31,34 @@ test("Chrome reports no installability errors in a temporary normal profile", as
   }
 });
 
+test("the first install check can fetch a protected manifest before offline setup", async ({
+  channel,
+}) => {
+  const profile = await chromium.launchPersistentContext("", {
+    channel,
+    headless: true,
+    serviceWorkers: "block",
+  });
+  try {
+    await profile.addCookies([{ name: "preview", value: "test", url: origin, httpOnly: true }]);
+    await profile.route(`${origin}/manifest.webmanifest`, async (route) => {
+      const cookie = await route.request().headerValue("cookie");
+      if (cookie === "preview=test") await route.continue();
+      else await route.fulfill({ status: 401 });
+    });
+    const page = await profile.newPage();
+    const session = await profile.newCDPSession(page);
+    await page.goto(origin);
+    const manifest = await session.send("Page.getAppManifest");
+    expect(manifest.errors).toEqual([]);
+    expect(JSON.parse(manifest.data ?? "{}").short_name).toBe("RepWise");
+    expect((await session.send("Page.getInstallabilityErrors")).installabilityErrors).toEqual([]);
+    await session.detach();
+  } finally {
+    await profile.close();
+  }
+});
+
 test("production serves a standalone manifest and reopens Home and Settings offline", async ({
   page,
   context,

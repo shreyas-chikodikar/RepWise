@@ -1,8 +1,8 @@
-# RepWise · 13 December 2026
+# RepWise · 14 December 2026
 
-**Step 17 local release review. Final sign-off pending.** Base is `master`
-at `dba5c6fc` (Steps 8–11). This revision covers Steps 12–17. Use only
-`E:\Workout Tracker`. Leave the OneDrive copy untouched.
+**Step 17 device feedback.** Steps 12–17 were pushed to `master` at
+`53015d77`. This follow-up covers protected preview installation,
+timed holds and Recovery. Work only in `E:\Workout Tracker`.
 
 - **Process** — Read README.md and
   `Downloads\RepWise_Development_Handover.md` before editing.
@@ -78,11 +78,27 @@ at `dba5c6fc` (Steps 8–11). This revision covers Steps 12–17. Use only
   names the successor and keeps the planned slot by default. Matching
   includes prescribed RIR. Summary, Insights and export share progression.
   Restore compares records even when counts match and shows target ranges.
-- **Verified** — `npm.cmd run check` passed Biome, TypeScript, 125 tests
-  and the production build with 29 precached entries. All 66 Playwright tests
-  passed on each of local Chrome and Edge. See the report for details.
-- **Next** — Review the outstanding device checks in RELEASE_REVIEW.md.
-  Confirm the primary phone, browser and intended origin before a pilot.
-  Physical device, native Back, manual screen reader, two-tap usability
-  and live ChatGPT checks remain open. Step 17 is the final numbered step.
-  No real records migrated or deployment made.
+- **Phone preview** — The user installed the protected Vercel preview in
+  Chrome on a OnePlus 13 running Android 17. They reported successful
+  offline checks, workout persistence and resume after closing the app.
+  The preview includes the manifest credential fix in `vite.config.ts`,
+  covered by `tests/offline.spec.ts`. The phone stores real records locally
+  under this preview's origin. Keep the installed origin intact.
+- **Device feedback fixes** — For timed holds, seconds are required for each side
+  shown. Weight and actual RIR are optional. Blank weight means 0 kg of
+  added load and absent effort stays missing. Assistance still requires
+  positive kg. Recovery shows individual answers or counts by response
+  and per-question coverage. No migration or schema change. See
+  `log.ts`, `training.ts`, `SetEntry.tsx` and `TrainingMetrics.tsx`.
+- **Verified locally** — `npm.cmd run check` passed Biome, TypeScript,
+  127 unit tests and the production build with 29 precached entries.
+  All 68 Chrome tests passed using the Playwright command in
+  RELEASE_REVIEW.md. The new offline case uses synthetic records.
+  The earlier Edge results in that report predate the latest changes.
+- **Preview handoff** — The user confirmed they have a backup and approved
+  pushing this follow-up and deploying a new preview only. The hold and
+  Recovery changes still need physical phone verification. Keep the old
+  installation. Use Settings → Restore JSON on the new empty origin and
+  compare History before continuing there. Never reset personal storage for a test.
+  Step 17 is the last numbered step. See the original review for outstanding
+  checks, including manual screen reader and live ChatGPT verification.

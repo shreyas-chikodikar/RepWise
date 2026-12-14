@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { exercises } from "./catalogue";
 import type { Library } from "./library";
-import { initialLog, type LoggedSet } from "./log";
+import { type CheckIn, initialLog, type LoggedSet } from "./log";
 import { emptyName } from "./plan";
 import { baseline, type Slot } from "./programme";
 import { progression } from "./progression";
@@ -81,6 +81,28 @@ test("calendar uses local Monday boundaries, counts sessions on shared days and 
   expect(trainingReport([], undefined, today, { weeks: 1 }).effort.average).toBeNull();
 });
 
+test("recovery counts each answer separately and excludes skipped check-ins", () => {
+  const answered = (date: string, answers: Partial<CheckIn>): SessionData => {
+    const workout = session(date);
+    if (!workout.log) throw Error("Missing log");
+    return {
+      ...workout,
+      log: { ...workout.log, phase: "answered", checkIn: { muscles: [], ...answers } },
+    };
+  };
+  const history = [
+    answered("2026-12-08", { sleep: "Good", energy: "Okay", soreness: "None" }),
+    answered("2026-12-09", { sleep: "Good", soreness: "Mild" }),
+    answered("2026-12-11", { sleep: "Okay", energy: "Low" }),
+    session(day),
+  ];
+  expect(trainingReport(history, library, today, { weeks: 1 }).checks).toEqual({
+    sleep: { Good: 2, Okay: 1, Poor: 0 },
+    energy: { High: 0, Okay: 1, Low: 1 },
+    soreness: { None: 1, Mild: 1, High: 0 },
+  });
+});
+
 test("rotations span calendar weeks and count only four ordered complete slots, starting anywhere", () => {
   const first = session("2026-11-12", "Upper B", true);
   const custom = {
@@ -144,9 +166,9 @@ test("actual movements, extras, custom profiles and unknown effort are counted w
     unmapped: 1,
     effort: { exact: 2, average: 2, bounded: 1, missing: 2, unsure: 1 },
     checks: {
-      sleep: { answered: 1, flags: 1 },
-      energy: { answered: 1, flags: 0 },
-      soreness: { answered: 0, flags: 0 },
+      sleep: { Good: 0, Okay: 0, Poor: 1 },
+      energy: { High: 1, Okay: 0, Low: 0 },
+      soreness: { None: 0, Mild: 0, High: 0 },
     },
   });
   expect(data.volume).toEqual(
